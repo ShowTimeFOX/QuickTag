@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { startServer, PROBES, sleep } from "./pages.mjs";
+import { startServer, PROBES, sleep, IMAGE_HOST } from "./pages.mjs";
 import { browserPath, makeTempDir, cleanupTempDirs, createTestCopy, reportResults } from "./config.mjs";
 import { runLayoutFixChecks } from "./checks.mjs";
 import { runFocusModeChecks } from "./focus-checks.mjs";
@@ -14,6 +14,7 @@ import { runAboutChecks } from "./about-checks.mjs";
 import { runSettingsChecks, runPermissionPageChecks } from "./settings-checks.mjs";
 import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
+import { runAiImageChecks } from "./ai-image-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -31,6 +32,8 @@ fs.writeFileSync(
     `user_pref("datareporting.policy.dataSubmissionEnabled", false);`,
     `user_pref("browser.aboutwelcome.enabled", false);`,
     `user_pref("app.update.disabledForTesting", true);`,
+    // Resolves the AI checks' image host to 127.0.0.1.
+    `user_pref("network.dns.localDomains", ${JSON.stringify(IMAGE_HOST)});`,
   ].join("\n"),
 );
 
@@ -109,7 +112,7 @@ const results = [];
 const check = (name, ok, details) => results.push({ name, ok: Boolean(ok), details });
 const { server, origin } = await startServer();
 // An explicit directory argument is loaded as is (its File Hub is not mocked).
-const extensionDir = process.argv[2] || createTestCopy({ label: "firefox", hubBaseUrl: `${origin}/hub/`, exposePages: true });
+const extensionDir = process.argv[2] || createTestCopy({ label: "firefox", hubBaseUrl: `${origin}/hub/`, comfyBaseUrl: `${origin}/comfy`, exposePages: true });
 
 try {
   const session = await send("session.new", { capabilities: {} });
@@ -214,6 +217,7 @@ try {
   await runSettingsChecks(adapters);
   await runPaletteChecks(adapters);
   await runTitleBarChecks(adapters);
+  await runAiImageChecks(adapters);
 
   // BiDi refuses direct navigation to moz-extension:// URLs, so a web page
   // navigates there itself (the test copy exposes these pages as WAR).

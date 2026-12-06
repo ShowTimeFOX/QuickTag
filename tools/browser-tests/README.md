@@ -35,8 +35,8 @@ $env:FIREFOX_PATH = "C:\path\to\firefox.exe"
 
 | File | Purpose |
 | --- | --- |
-| `pages.mjs` | Local HTTP server with a plain page, a strict-CSP page (`default-src 'none'` and Trusted Types), tall and wide SVG images for the Focus Mode Fit checks, and a mock File Hub under `/hub/` (`hubState` lets checks change versions and fail requests), plus the probe expressions evaluated in pages. |
-| `checks.mjs`, `focus-checks.mjs`, `assets-checks.mjs`, `pack-checks.mjs`, `settings-checks.mjs`, `palette-checks.mjs`, `titlebar-checks.mjs`, `about-checks.mjs`, `ghost-scroll-checks.mjs` | Checks shared by both runners (layout fixes, Focus Mode, Assets tab, pack browser, site profiles / tag separator / reduced effects / docked profile summary / permission page, palette order / AI group / Flat view / full height, title bar clicks and drag at 90% scale, About overview and Docs sidebar / sections / Troubleshooting / What's New / deep links, wheel ghost scroll on the tagger and Focus Mode pack selectors and its setting). `ghost-scroll-checks.mjs` is called from `pack-checks.mjs`. `pack-checks.mjs` runs after the Assets checks (it uses the installed mock packs) and ends with only the `default-character` pack, which the editor check opens. |
+| `pages.mjs` | Local HTTP server with a plain page, a strict-CSP page (`default-src 'none'` and Trusted Types), tall and wide SVG images for the Focus Mode Fit checks, a mock File Hub under `/hub/` (`hubState` lets checks change versions and fail requests), a mock ComfyUI under `/comfy/` (`comfyState`; offline by default, so a ComfyUI running on the test machine does not matter), AI image pages (a hotlink-protected image that only `<img>` loads get, and images on `quicktag-image.test`, which both runners resolve to 127.0.0.1 as a non-loopback `http://` host; `imageState` records image requests and HTTPS upgrade attempts), plus the probe expressions evaluated in pages. |
+| `checks.mjs`, `focus-checks.mjs`, `assets-checks.mjs`, `pack-checks.mjs`, `settings-checks.mjs`, `palette-checks.mjs`, `titlebar-checks.mjs`, `about-checks.mjs`, `ghost-scroll-checks.mjs`, `ai-image-checks.mjs` | Checks shared by both runners (layout fixes, Focus Mode, Assets tab, pack browser, site profiles / tag separator / reduced effects / docked profile summary / permission page, palette order / AI group / Flat view / full height, title bar clicks and drag at 90% scale, About overview and Docs sidebar / sections / Troubleshooting / What's New / deep links, wheel ghost scroll on the tagger and Focus Mode pack selectors and its setting, AI analysis image fetching: background fetch, `http://` image without an HTTPS upgrade, page fallback, and the error when nothing works). `ghost-scroll-checks.mjs` is called from `pack-checks.mjs`. `pack-checks.mjs` runs after the Assets checks (it uses the installed mock packs) and ends with only the `default-character` pack, which the editor check opens. |
 | `chrome.mjs` | Starts Chrome with `--remote-debugging-pipe --enable-unsafe-extension-debugging` and loads the test copy with the DevTools `Extensions.loadUnpacked` command (branded Chrome no longer accepts `--load-extension`). |
 | `firefox.mjs` | Starts Firefox with WebDriver BiDi and installs a temporary add-on with `webExtension.install`. |
 | `pointer` adapter | Both runners pass real (trusted) mouse clicks, hover moves, drags (press, move, release), and wheel input to the checks: DevTools `Input.dispatchMouseEvent` in Chrome, BiDi `input.performActions` in Firefox. The pack switcher checks use it. |
@@ -44,8 +44,9 @@ $env:FIREFOX_PATH = "C:\path\to\firefox.exe"
 
 - Browser profiles are created in the OS temp directory and deleted afterwards.
 - Both runners load a temporary copy of the extension in which
-  `FILE_HUB_BASE_URL` points at the mock hub, so the Assets checks never
-  contact the live File Hub. Passing an extension directory as the first
+  `FILE_HUB_BASE_URL` points at the mock hub and `COMFYUI_BASE_URL` at the
+  mock ComfyUI, so the checks never contact the live File Hub or a local
+  ComfyUI. Passing an extension directory as the first
   argument loads it unchanged (its Assets checks then fail without the mock).
 - Firefox's BiDi refuses direct navigation to `moz-extension://` pages, so
   the Firefox copy's manifest also lists `pages/extension-popup.html`, `pages/palette-editor.html`, `pages/about.html`, `pages/docs.html`, and `pages/permissions.html` as
@@ -64,9 +65,14 @@ $env:FIREFOX_PATH = "C:\path\to\firefox.exe"
 
 ## Expected console output
 
-With ComfyUI not running, these entries are expected:
+These entries are expected:
 
-- A refused connection to `http://127.0.0.1:8188/system_stats` (popup status).
+- A dropped connection to the mock ComfyUI's `/comfy/system_stats` (popup
+  status; the mock is offline outside the AI image checks).
+- "Image fetch for AI analysis failed (background script)" for
+  `hotlink.png`, and "Image capture for AI analysis failed (content script)"
+  plus a failed `hotlink.png` request on `quicktag-image.test` (the AI image
+  checks test the fallback and the final error on purpose).
 - `data/import.json` not found and "This legacy starter palette is no longer
   bundled" (the legacy `builtin-import` editor check runs on purpose).
 - "Could not install tampered/proto/toobig" and "Could not load the File Hub
@@ -81,6 +87,6 @@ Visual appearance (including the ghost scroll fade and
 `prefers-reduced-motion`), mouse dragging and resizing, trackpad scrolling,
 physical key presses,
 file dialogs, clipboard access, the toolbar button itself, analysis with a
-running ComfyUI instance, and installing from the live File Hub (GitHub
+real ComfyUI instance and WD14 model, and installing from the live File Hub (GitHub
 release downloads, Firefox host permission prompts) still need a manual
 check.

@@ -1,5 +1,6 @@
 // Settings checks shared by chrome.mjs and firefox.mjs: site profile saving
-// (element picker, per-site profile that stays active), tag separator,
+// (element picker, per-site profile that stays active, the ".*" fallback and
+// other hosts left unchanged), tag separator,
 // Reduce visual effects, and the File Hub permission page.
 import { sleep } from "./pages.mjs";
 import { ROOT, READY, waitFor } from "./checks.mjs";
@@ -21,6 +22,7 @@ const PROFILE = `(() => {
     imgSelector: root.querySelector("#lm-settings-img-selector").textContent,
     separator: root.querySelector("#lm-tag-separator").value,
     addLabel: root.querySelector("#lm-add-current-site").textContent.trim(),
+    addDisabled: root.querySelector("#lm-add-current-site").disabled,
     field: document.getElementById("tags").value,
     counter: root.querySelector("#lm-tag-count-badge").textContent,
   };
@@ -62,6 +64,8 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
     "Profiles: a pick on the .* fallback saves into a new profile for this site (host with port), which stays active",
     start.profile === ".*" &&
       start.addLabel === "＋ Add profile for this site" &&
+      !start.addDisabled &&
+      picked.addDisabled &&
       picked.badge === host &&
       picked.tagSelector === "#tags" &&
       picked.imgSelector === start.imgSelector &&
@@ -98,6 +102,19 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
       otherProfile.tagSelector === "#tags",
     { chips, field: joined.field, parsedCount, other: otherProfile },
   );
+
+  // The pick and the separator changed only this host's profile: the same
+  // server under another host name still uses the untouched ".*" fallback.
+  const otherHost = await open(`${origin.replace("127.0.0.1", "localhost")}/plain`);
+  await waitFor(evaluate, otherHost, READY, Boolean, 10000);
+  await evaluate(otherHost, SHOW_SETTINGS);
+  const fallback = await evaluate(otherHost, PROFILE);
+  check(
+    "Profiles: picks and the separator on one site leave the .* fallback (used by another host) unchanged",
+    fallback.profile === ".*" && fallback.tagSelector === start.tagSelector && fallback.separator === "" && !fallback.addDisabled,
+    { start: { tagSelector: start.tagSelector }, fallback },
+  );
+
   await evaluate(page, SHOW_SETTINGS);
   await evaluate(page, setSeparator(""));
   const reset = await waitFor(evaluate, page, PROFILE, (state) => state.separator === "");

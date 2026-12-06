@@ -2,7 +2,7 @@
 // DevTools protocol (Extensions.loadUnpacked over --remote-debugging-pipe) and
 // runs functional checks. See README.md in this folder.
 import { spawn } from "node:child_process";
-import { startServer, PROBES, sleep } from "./pages.mjs";
+import { startServer, PROBES, sleep, IMAGE_HOST } from "./pages.mjs";
 import { browserPath, makeTempDir, cleanupTempDirs, createTestCopy, reportResults } from "./config.mjs";
 import { runLayoutFixChecks } from "./checks.mjs";
 import { runFocusModeChecks } from "./focus-checks.mjs";
@@ -12,6 +12,7 @@ import { runAboutChecks } from "./about-checks.mjs";
 import { runSettingsChecks, runPermissionPageChecks } from "./settings-checks.mjs";
 import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
+import { runAiImageChecks } from "./ai-image-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -26,6 +27,7 @@ const chrome = spawn(
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-features=Translate,OptimizationHints",
+    `--host-resolver-rules=MAP ${IMAGE_HOST} 127.0.0.1`,
     "about:blank",
   ],
   { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] },
@@ -122,7 +124,7 @@ function check(name, ok, details) {
 
 const { server, origin } = await startServer();
 // An explicit directory argument is loaded as is (its File Hub is not mocked).
-const extensionDir = process.argv[2] || createTestCopy({ label: "chrome", hubBaseUrl: `${origin}/hub/` });
+const extensionDir = process.argv[2] || createTestCopy({ label: "chrome", hubBaseUrl: `${origin}/hub/`, comfyBaseUrl: `${origin}/comfy` });
 try {
   await sleep(1500);
   const version = await send("Browser.getVersion");
@@ -247,6 +249,7 @@ try {
   await runSettingsChecks(adapters);
   await runPaletteChecks(adapters);
   await runTitleBarChecks(adapters);
+  await runAiImageChecks(adapters);
 
   // Popup page
   const popup = await openTab(`chrome-extension://${extensionId}/pages/extension-popup.html`, "popup");

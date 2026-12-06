@@ -1,5 +1,6 @@
-// Local test server (plain page + strict-CSP page) and the probe expressions
-// both runners evaluate in pages.
+// Local test server (plain page + strict-CSP page, mock File Hub, mock
+// ComfyUI, AI image pages) and the probe expressions both runners evaluate in
+// pages.
 import http from "node:http";
 import crypto from "node:crypto";
 
@@ -73,6 +74,52 @@ function handleHub(req, res) {
   return res.end('{"error":"File not found."}');
 }
 
+// --- Mock ComfyUI (the test copies point COMFYUI_BASE_URL at /comfy) ---
+// Offline by default: the connection is dropped like a closed port, so a
+// ComfyUI running on the test machine never affects the checks. `uploads`
+// records the Content-Type of each uploaded image and whether it is a PNG.
+export const comfyState = { online: false, uploads: [] };
+// Every request for an image file: the host it was asked from and its kind:
+// "img" for an <img> load (Accept starts with image/), "fetch" for fetch().
+// (Sec-Fetch-Dest is not sent to non-secure hosts such as IMAGE_HOST.)
+// `tlsAttempts` counts HTTPS handshakes on this plain-HTTP server: a request
+// the browser upgraded from http:// to https://.
+export const imageState = { requests: [], tlsAttempts: 0 };
+// Both runners resolve this name to 127.0.0.1: an http:// image host that is
+// not a loopback address (browsers treat 127.0.0.1 and localhost specially).
+export const IMAGE_HOST = "quicktag-image.test";
+
+const MOCK_PROMPT_ID = "mock-prompt";
+export const MOCK_AI_TAGS = ["mock_tag", "second_tag"];
+
+function handleComfy(req, res) {
+  if (!comfyState.online) return req.socket.destroy();
+  const path = new URL(req.url, "http://mock").pathname.slice("/comfy".length);
+  const json = (data) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  if (path.startsWith("/object_info/")) {
+    return json({ "WD14Tagger|pysssss": { input: { required: { model: [["wd-mock"], { default: "wd-mock" }], character_threshold: ["FLOAT", { default: 0.85 }], replace_underscore: ["BOOLEAN", { default: false }] } } } });
+  }
+  if (path === "/upload/image" && req.method === "POST") {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const body = Buffer.concat(chunks);
+      comfyState.uploads.push({ type: /Content-Type: ([^\r\n]+)/i.exec(body.toString("latin1"))?.[1] || "", png: body.includes(PNG_SIGNATURE) });
+      json({ name: "mock.png", subfolder: "" });
+    });
+    return undefined;
+  }
+  if (path === "/prompt") return json({ prompt_id: MOCK_PROMPT_ID, node_errors: {} });
+  if (path === `/history/${MOCK_PROMPT_ID}`) return json({ [MOCK_PROMPT_ID]: { status: { status_str: "success", messages: [] }, outputs: { 2: { tags: [MOCK_AI_TAGS.join(", ")] } } } });
+  if (path === "/queue") return json({ queue_running: [] });
+  return json({});
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+
 // 1x1 transparent PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 
@@ -84,9 +131,27 @@ export const STRICT_CSP = "default-src 'none'; img-src 'self'; require-trusted-t
 export function startServer() {
   const server = http.createServer((req, res) => {
     if (req.url.startsWith("/hub/")) return handleHub(req, res);
-    if (req.url.startsWith("/img.png")) {
-      res.writeHead(200, { "Content-Type": "image/png" });
+    if (req.url.startsWith("/comfy/")) return handleComfy(req, res);
+    if (req.url.startsWith("/img.png") || req.url.startsWith("/hotlink.png")) {
+      const kind = /^image\//.test(req.headers.accept || "") ? "img" : "fetch";
+      imageState.requests.push({ host: (req.headers.host || "").split(":")[0], path: req.url.split("?")[0], kind });
+      // Hotlink protection: only <img> loads get the image.
+      if (req.url.startsWith("/hotlink.png") && kind !== "img") {
+        res.writeHead(403, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+        return res.end("Hotlinking is not allowed.");
+      }
+      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "no-store" });
       return res.end(PNG);
+    }
+    // AI image pages: the image is hotlink-protected, on another (non-loopback) host, or both.
+    const imagePage = {
+      "/ai-hotlink": "/hotlink.png",
+      "/ai-foreign": `http://${IMAGE_HOST}:${req.socket.localPort}/img.png`,
+      "/ai-foreign-hotlink": `http://${IMAGE_HOST}:${req.socket.localPort}/hotlink.png`,
+    }[req.url.split("?")[0]];
+    if (imagePage) {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      return res.end(PAGE("AI image page").replace('src="/img.png"', `src="${imagePage}"`));
     }
     // Large images for the Focus Mode Fit / 1:1 checks.
     const svgSize = { "/tall.svg": [300, 3000], "/wide.svg": [3000, 300] }[req.url.split("?")[0]];
@@ -112,6 +177,10 @@ export function startServer() {
     }
     res.writeHead(200, { "Content-Type": "text/html" });
     res.end(PAGE("Plain page"));
+  });
+  server.on("clientError", (error, socket) => {
+    if (error.rawPacket?.[0] === 0x16) imageState.tlsAttempts += 1; // TLS handshake record
+    socket.destroy();
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, origin: `http://127.0.0.1:${server.address().port}` })));
 }
