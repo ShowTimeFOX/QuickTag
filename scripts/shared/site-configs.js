@@ -5,23 +5,64 @@ import { MAX_TAG_SEPARATOR_LENGTH } from "./tags.js";
 
 const isValidSeparator = (value) => value === undefined || (typeof value === "string" && value.length <= MAX_TAG_SEPARATOR_LENGTH);
 
+/** True if `pattern` compiles as a case-insensitive regular expression. */
+export function isValidUrlPattern(pattern) {
+  try {
+    new RegExp(pattern, "i");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True if profile `key` (not the ".*" fallback) matches `url`. A profile with
+ * an invalid pattern never matches, so one broken profile cannot stop
+ * detection for every page.
+ */
+export function profileMatchesUrl(key, config, url) {
+  if (key === FALLBACK_SITE_KEY || !isRecord(config)) return false;
+  const pattern = config.urlPattern || key;
+  return Boolean(pattern) && isValidUrlPattern(pattern) && new RegExp(pattern, "i").test(url);
+}
+
 /**
  * Profiles in their saved order. Chrome's storage.local returns keys sorted,
  * and detection uses the first matching profile, so the order is stored
- * separately (`lazymod_site_profile_order`) and restored here.
+ * separately (`lazymod_site_profile_order`) and restored here. The ".*"
+ * fallback is never matched by position (it is only used when nothing else
+ * matches), so it is always listed last, where its role is obvious.
  */
 export function orderSiteConfigs(configs, order) {
-  return orderedObject(configs, order);
+  const ordered = orderedObject(configs, order);
+  if (!isRecord(ordered) || !Object.hasOwn(ordered, FALLBACK_SITE_KEY)) return ordered;
+  const entries = Object.entries(ordered).filter(([key]) => key !== FALLBACK_SITE_KEY);
+  return Object.fromEntries([...entries, [FALLBACK_SITE_KEY, ordered[FALLBACK_SITE_KEY]]]);
 }
 
 /** Returns the first non-fallback profile key whose pattern matches `url`. */
 export function detectSiteKey(siteConfigs, url) {
   for (const [key, config] of Object.entries(siteConfigs)) {
-    if (key === FALLBACK_SITE_KEY) continue;
-    const pattern = config.urlPattern || key;
-    if (pattern && new RegExp(pattern, "i").test(url)) return key;
+    if (profileMatchesUrl(key, config, url)) return key;
   }
   return FALLBACK_SITE_KEY;
+}
+
+/**
+ * A copy of `configs` with `profile` stored under `key`, placed so it is the
+ * profile detected for `url`: directly before the first other profile that
+ * matches `url` (which would otherwise win), or, when none does, after all
+ * other site profiles (just before the ".*" fallback). Profiles for other
+ * paths, hosts, or ports on the same site keep their place, so a more
+ * specific profile listed earlier still wins on its own pages.
+ */
+export function placeSiteProfile(configs, key, profile, url) {
+  const entries = Object.entries(configs).filter(([profileKey]) => profileKey !== key);
+  let index = entries.findIndex(([profileKey, config]) => profileMatchesUrl(profileKey, config, url));
+  if (index < 0) index = entries.findIndex(([profileKey]) => profileKey === FALLBACK_SITE_KEY);
+  if (index < 0) index = entries.length;
+  entries.splice(index, 0, [key, profile]);
+  return Object.fromEntries(entries);
 }
 
 /** Lenient shape check used when importing a configuration backup. */
@@ -32,6 +73,7 @@ export function isValidSiteConfigs(configs) {
       (config) =>
         isRecord(config) &&
         ["urlPattern", ...SITE_SELECTOR_KEYS].every((key) => config[key] === undefined || typeof config[key] === "string") &&
+        (config.urlPattern === undefined || isValidUrlPattern(config.urlPattern)) &&
         (config.isXPath === undefined || typeof config.isXPath === "boolean") &&
         isValidSeparator(config.tagSeparator),
     )

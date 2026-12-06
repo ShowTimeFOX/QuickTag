@@ -1,7 +1,7 @@
 // Site profile and AI blacklist state for the current page.
 import { LOG_PREFIX, STORAGE_KEYS, DEFAULT_AI_BLACKLIST, FALLBACK_SITE_KEY, createDefaultSiteConfigs } from "../shared/constants.js";
 import { loadData, onLocalStorageChange } from "../shared/storage.js";
-import { detectSiteKey, orderSiteConfigs } from "../shared/site-configs.js";
+import { detectSiteKey, orderSiteConfigs, placeSiteProfile, profileMatchesUrl } from "../shared/site-configs.js";
 import { normalizeTagList } from "../shared/tags.js";
 import { state } from "./state.js";
 import { emit, EVENTS } from "./events.js";
@@ -26,14 +26,19 @@ export function getFallbackSiteConfig() {
   return state.siteConfigs[FALLBACK_SITE_KEY];
 }
 
-function profileMatchesUrl(configs, key, url) {
-  const config = configs[key];
-  if (!config || key === FALLBACK_SITE_KEY) return false;
-  try {
-    return new RegExp(config.urlPattern || key, "i").test(url);
-  } catch {
-    return false;
-  }
+/**
+ * The key of this site's own profile: the host, including the port
+ * (e.g. "localhost:8080"). Null on pages without a host (file:, data:,
+ * about:), which no host profile can match.
+ */
+export function getCurrentSiteKey() {
+  return window.location.host || null;
+}
+
+/** True when the active profile is this site's own host profile. */
+export function isCurrentSiteProfileActive() {
+  const key = getCurrentSiteKey();
+  return Boolean(key) && state.activeSiteKey === key && Boolean(state.siteConfigs[key]);
 }
 
 /**
@@ -44,7 +49,8 @@ function profileMatchesUrl(configs, key, url) {
  */
 function resolveActiveSiteKey(configs) {
   const url = window.location.href;
-  return profileMatchesUrl(configs, state.activeSiteKey, url) ? state.activeSiteKey : detectSiteKey(configs, url);
+  const key = state.activeSiteKey;
+  return profileMatchesUrl(key, configs[key], url) ? key : detectSiteKey(configs, url);
 }
 
 /** Re-detects the profile for the current URL; returns true if it changed. */
@@ -63,25 +69,34 @@ export async function saveSiteConfigs(siteConfigs) {
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
 
+/** Every page on exactly this host and port, on any scheme. */
+const hostUrlPattern = (host) => `^[a-z][a-z0-9+.-]*://${escapeRegExp(host)}(?:[/?#]|$)`;
+
 /**
  * Creates (if needed) and activates the profile for this site: every page on
- * the current host, including its port (e.g. "localhost:8080"). A new profile
- * starts from the ".*" selectors, which were working on this page so far. It
- * is moved to the front so it wins over broader patterns on the next load.
+ * the current host, including its port. A new profile starts from the
+ * selectors, XPath mode, and separator of the profile used on this page so
+ * far (the ".*" fallback or a broader pattern), so nothing that worked stops
+ * working. The profile is placed before any other profile matching this page
+ * (see `placeSiteProfile`), so it is detected here on the next load too.
  */
-export function addProfileForCurrentPage() {
-  const key = window.location.host || window.location.origin;
-  const fallback = getFallbackSiteConfig() || {};
-  const profile = state.siteConfigs[key] || {
-    urlPattern: `^[a-z][a-z0-9+.-]*://${escapeRegExp(key)}(?:[/?#]|$)`,
-    tagInputSelector: fallback.tagInputSelector || "",
-    imgSelector: fallback.imgSelector || "",
-    linkSelector: fallback.linkSelector || "",
-    isXPath: false,
-  };
-  const rest = Object.fromEntries(Object.entries(state.siteConfigs).filter(([profileKey]) => profileKey !== key));
+export async function addProfileForCurrentPage() {
+  const key = getCurrentSiteKey();
+  if (!key) throw new Error("This page has no host name, so it cannot have a site profile. Add a URL pattern for it with Edit profiles.");
+  let profile = state.siteConfigs[key];
+  if (!profile) {
+    const current = getActiveSiteConfig() || {};
+    profile = {
+      urlPattern: hostUrlPattern(key),
+      tagInputSelector: current.tagInputSelector || "",
+      imgSelector: current.imgSelector || "",
+      linkSelector: current.linkSelector || "",
+      isXPath: Boolean(current.isXPath),
+    };
+    if (current.tagSeparator !== undefined) profile.tagSeparator = current.tagSeparator;
+  }
   state.activeSiteKey = key;
-  return saveSiteConfigs({ [key]: profile, ...rest });
+  await saveSiteConfigs(placeSiteProfile(state.siteConfigs, key, profile, window.location.href));
 }
 
 /**

@@ -28,7 +28,6 @@ const TARGET_RULES = {
 
 const picker = {
   type: null,
-  profileKey: null,
   target: null,
   marker: null,
   label: null,
@@ -128,7 +127,7 @@ export function stopElementPicker() {
   picker.marker?.remove();
   picker.label?.remove();
   picker.banner?.remove();
-  Object.assign(picker, { type: null, profileKey: null, target: null, marker: null, label: null, banner: null });
+  Object.assign(picker, { type: null, target: null, marker: null, label: null, banner: null });
   state.elementPickerActive = false;
 
   const rootStyle = document.documentElement.style;
@@ -150,7 +149,6 @@ export function startElementPicker(selectorKey) {
     return;
   }
   picker.type = selectorKey;
-  picker.profileKey = state.activeSiteKey;
   state.elementPickerActive = true;
   picker.marker = createOverlay("lazymod-picker-highlight");
   picker.label = createOverlay("lazymod-picker-label");

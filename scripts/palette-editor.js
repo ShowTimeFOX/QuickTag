@@ -207,7 +207,7 @@ async function loadSiteConfigs() {
   document.title = "QuickTag Settings Editor";
   editorTitle.textContent = "Settings editor";
   paletteName.textContent = "URL patterns and page selectors";
-  editorFooterNote.textContent = "Save to apply these URL profiles and selectors to the tagger.";
+  editorFooterNote.textContent = "Profiles are checked from top to bottom: the first matching URL pattern wins, and \".*\" is used when none matches. Save to apply.";
   editor.setValue(JSON.stringify(siteConfigs, null, 2));
   enableEditing();
 }
@@ -215,7 +215,8 @@ async function loadSiteConfigs() {
 async function saveSiteConfigs() {
   let updatedConfigs;
   try {
-    updatedConfigs = normalizeSiteConfigs(JSON.parse(textarea.value));
+    // Keeps the written order; the ".*" fallback is listed last.
+    updatedConfigs = orderSiteConfigs(normalizeSiteConfigs(JSON.parse(textarea.value)));
   } catch (error) {
     setStatus(`Invalid settings JSON: ${error.message}`, "error");
     textarea.focus();

@@ -4,7 +4,7 @@ import { LOG_PREFIX, MESSAGE_ACTIONS } from "../../shared/constants.js";
 import { state } from "../state.js";
 import { on, EVENTS } from "../events.js";
 import { requestExtensionPage } from "../messaging.js";
-import { addProfileForCurrentPage, getActiveSiteConfig, saveActiveProfileFields } from "../site-profiles.js";
+import { addProfileForCurrentPage, getActiveSiteConfig, getCurrentSiteKey, isCurrentSiteProfileActive, saveActiveProfileFields } from "../site-profiles.js";
 import { DEFAULT_TAG_SEPARATOR, normalizeTagSeparator } from "../../shared/tags.js";
 import { exportConfiguration, readBackupFile, replaceConfiguration, resetConfiguration } from "../config-backup.js";
 import { $, shell } from "./shell.js";
@@ -35,6 +35,7 @@ export function renderSettingsUI() {
     field.textContent = value || "Not configured";
     field.title = value || "Not configured";
   });
+  renderAddProfileButton();
   // Don't overwrite what the user is typing.
   const separatorInput = $("#lm-tag-separator");
   if (separatorInput !== shell.root.activeElement) {
@@ -49,6 +50,19 @@ export function renderSettingsUI() {
   const previewElement = $("#lm-blacklist-preview");
   previewElement.textContent = preview ? `${preview}${remainingCount > 0 ? `, +${remainingCount} more` : ""}` : "No excluded tags";
   previewElement.title = blacklist.join(", ") || "No excluded tags";
+}
+
+/** "Add profile for this site" does nothing once this site's own profile is active. */
+function renderAddProfileButton() {
+  const button = $("#lm-add-current-site");
+  const siteKey = getCurrentSiteKey();
+  const active = isCurrentSiteProfileActive();
+  button.disabled = active || !siteKey;
+  button.title = active
+    ? `This page already uses the profile for ${siteKey}.`
+    : siteKey
+      ? `Create a profile for every page on ${siteKey} and use it here`
+      : "This page has no host name, so it cannot have a site profile.";
 }
 
 function reloadPageSoon(message) {
@@ -122,14 +136,18 @@ async function saveTagSeparator() {
 }
 
 export function initSettingsPanel() {
-  $("#lm-add-current-site").onclick = () => {
+  $("#lm-add-current-site").onclick = async () => {
     const saving = addProfileForCurrentPage();
+    // The profile is active as soon as the call starts; show it before the save finishes.
     renderActiveSiteBadge();
     renderSettingsUI();
-    saving.catch((error) => {
+    try {
+      await saving;
+      setConfigStatus(`Profile ${state.activeSiteKey} saved. It is used on every page of this site.`, "success");
+    } catch (error) {
       console.error(`${LOG_PREFIX} Could not save the site profile.`, error);
-      alert(`Could not save the site profile: ${error.message}`);
-    });
+      setConfigStatus(`Could not save the site profile: ${error.message}`, "error");
+    }
   };
   // Saved when the field is left or Enter is pressed (not on every keystroke).
   const separatorInput = $("#lm-tag-separator");
