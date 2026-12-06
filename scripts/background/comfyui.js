@@ -1,6 +1,7 @@
 // Image analysis through a local ComfyUI server with the WD14 Tagger node.
-// Flow: check node → fetch image → upload → submit workflow → poll history.
-import { COMFYUI_BASE_URL, WD14_NODE_TYPE } from "../shared/constants.js";
+// Flow: check node → fetch image (or take the copy captured by the content
+// script) → upload → submit workflow → poll history.
+import { COMFYUI_BASE_URL, LOG_PREFIX, MAX_ANALYSIS_IMAGE_BYTES, WD14_NODE_TYPE } from "../shared/constants.js";
 
 const DEFAULT_WD14_MODEL = "wd-v1-4-moat-tagger-v2";
 const POLL_INTERVAL_MS = 800;
@@ -75,18 +76,72 @@ async function getTaggerSchema() {
   return nodeSchema;
 }
 
+const MAX_IMAGE_MB = MAX_ANALYSIS_IMAGE_BYTES / (1024 * 1024);
+const FETCHABLE_PROTOCOLS = ["http:", "https:", "data:"];
+const CAPTURED_IMAGE_PREFIX = /^data:(image\/[a-z0-9.+-]+|application\/octet-stream);base64,/i;
+
+/**
+ * The background script could not get the image. The content script can
+ * still try from the page (`imageFetchFailed` in the response), so the
+ * message names the URL and the reason but not a final verdict.
+ */
+class ImageFetchError extends Error {
+  constructor(url, reason) {
+    super(`The background script could not fetch ${url}: ${reason}.`);
+    this.name = "ImageFetchError";
+    this.imageFetchFailed = true;
+  }
+}
+
+/** Explains a fetch() rejection, which browsers only report as "Failed to fetch" / "NetworkError". */
+async function describeNetworkFailure(url, error) {
+  const detail = error?.message || String(error);
+  if (url.protocol !== "http:" && url.protocol !== "https:") return `network error (${detail})`;
+  try {
+    // Without host access the request is a CORS request; image hosts rarely allow it.
+    const granted = await chrome.permissions.contains({ origins: [`${url.protocol}//${url.hostname}/*`] });
+    if (!granted) return `QuickTag has no access to ${url.hostname}, so the browser blocked the request (${detail})`;
+  } catch (permissionError) {
+    console.debug(`${LOG_PREFIX} Could not check the host permission for ${url.hostname}.`, permissionError);
+  }
+  return `network error: the server did not answer, refused the connection, or the browser blocked the request (${detail})`;
+}
+
 async function fetchImage(imgUrl) {
+  let url;
+  try {
+    url = new URL(imgUrl);
+  } catch {
+    throw new ImageFetchError(imgUrl, "it is not an absolute URL");
+  }
+  if (url.protocol === "blob:") throw new ImageFetchError(imgUrl, "blob: addresses belong to the page and only work there");
+  if (!FETCHABLE_PROTOCOLS.includes(url.protocol)) throw new ImageFetchError(imgUrl, `${url.protocol} addresses are not supported`);
+
   let response;
   try {
-    response = await fetch(imgUrl);
+    response = await fetch(url.href);
   } catch (error) {
-    throw new Error(`Could not fetch the image from the page: ${error.message}`);
+    throw new ImageFetchError(imgUrl, await describeNetworkFailure(url, error));
   }
-  if (!response.ok) {
-    throw new Error(`Could not fetch the image from the page (HTTP ${response.status}).`);
-  }
+  if (!response.ok) throw new ImageFetchError(imgUrl, `the server answered HTTP ${response.status}`);
   const blob = await response.blob();
-  if (blob.size === 0) throw new Error("The fetched image is empty.");
+  if (blob.size === 0) throw new ImageFetchError(imgUrl, "the server returned an empty file");
+  if (blob.type.startsWith("text/")) throw new ImageFetchError(imgUrl, `the server returned ${blob.type.split(";")[0]} instead of an image (a login or hotlink-protection page?)`);
+  if (blob.size > MAX_ANALYSIS_IMAGE_BYTES) throw new ImageFetchError(imgUrl, `the image is larger than ${MAX_IMAGE_MB} MB`);
+  return blob;
+}
+
+/** The image the content script captured on the page (a base64 data URL). */
+async function decodeCapturedImage(imageData) {
+  if (typeof imageData !== "string" || !CAPTURED_IMAGE_PREFIX.test(imageData)) {
+    throw new Error("The image captured on the page is not valid image data.");
+  }
+  // Base64 is 4 characters per 3 bytes.
+  if (imageData.length > (MAX_ANALYSIS_IMAGE_BYTES * 4) / 3 + 128) {
+    throw new Error(`The image captured on the page is larger than ${MAX_IMAGE_MB} MB.`);
+  }
+  const blob = await (await fetch(imageData)).blob();
+  if (blob.size === 0) throw new Error("The image captured on the page is empty.");
   return blob;
 }
 
@@ -178,9 +233,15 @@ async function waitForTags(promptId, reportProgress) {
   throw new Error("ComfyUI analysis exceeded the 15-minute time limit.");
 }
 
-/** Runs WD14 on `imgUrl` and resolves to a list of tag strings. */
-export async function analyzeImageWithWd14(imgUrl, requestedThreshold, reportProgress) {
-  if (typeof imgUrl !== "string" || !imgUrl) {
+/**
+ * Runs WD14 on the page image and resolves to a list of tag strings. The
+ * image is `imageData` (captured by the content script) when given, otherwise
+ * fetched from `imgUrl`. A failed fetch throws an error with
+ * `imageFetchFailed: true`, after which the content script may retry with
+ * `imageData`.
+ */
+export async function analyzeImageWithWd14({ imgUrl, imageData }, requestedThreshold, reportProgress) {
+  if (imageData === undefined && (typeof imgUrl !== "string" || !imgUrl)) {
     throw new Error("No image URL was found for analysis.");
   }
   const threshold = Number(requestedThreshold);
@@ -191,8 +252,18 @@ export async function analyzeImageWithWd14(imgUrl, requestedThreshold, reportPro
   reportProgress("Connecting to ComfyUI...");
   const nodeSchema = await getTaggerSchema();
 
-  reportProgress("Fetching image...");
-  const blob = await fetchImage(imgUrl);
+  let blob;
+  if (imageData !== undefined) {
+    blob = await decodeCapturedImage(imageData);
+  } else {
+    reportProgress("Fetching image...");
+    try {
+      blob = await fetchImage(imgUrl);
+    } catch (error) {
+      console.warn(`${LOG_PREFIX} Image fetch for AI analysis failed (background script).`, { url: imgUrl, reason: error.message });
+      throw error;
+    }
+  }
 
   reportProgress("Uploading image to ComfyUI...");
   const imageInput = await uploadImage(blob);

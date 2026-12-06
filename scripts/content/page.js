@@ -64,17 +64,37 @@ export function getSourceInput() {
   return findProfileElement("linkSelector");
 }
 
-export function getTargetImageURL() {
+/** `value` as an absolute URL, resolved against the page (fields often hold "/images/1.jpg"). */
+function toAbsoluteUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    return new URL(value.trim(), document.baseURI).href;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The page image: `{ url, element }`, where `url` is absolute and `element`
+ * is the `<img>` showing it (null when the URL comes from the source link or
+ * field). `src` comes first: `currentSrc` lags behind until a new `src` has
+ * loaded, but it is the only URL of a `srcset`-only image.
+ */
+export function getTargetImageSource() {
   const image = findProfileElement("imgSelector");
-  if (image && image.src) return image.src;
+  const imageUrl = toAbsoluteUrl(image?.src || image?.currentSrc);
+  if (imageUrl) return { url: imageUrl, element: image.tagName === "IMG" ? image : null };
 
   const link = getSourceInput();
-  if (link) {
-    if (link.tagName === "A" && link.href) return link.href;
-    if (link.tagName === "INPUT" || link.tagName === "TEXTAREA") return link.value.trim();
-    if (link.src) return link.src;
-  }
-  return null;
+  let linkUrl = null;
+  if (link?.tagName === "A") linkUrl = toAbsoluteUrl(link.href);
+  else if (link?.tagName === "INPUT" || link?.tagName === "TEXTAREA") linkUrl = toAbsoluteUrl(link.value);
+  else if (link) linkUrl = toAbsoluteUrl(link.src);
+  return linkUrl ? { url: linkUrl, element: null } : null;
+}
+
+export function getTargetImageURL() {
+  return getTargetImageSource()?.url || null;
 }
 
 // --- Page tag field ---

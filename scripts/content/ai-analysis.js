@@ -1,12 +1,15 @@
 // AI suggestion state shared by the tagger's AI panel and the Focus Mode
 // palette: sends the page image to ComfyUI (via the background script) and
-// keeps the suggested tags, minus the AI blacklist. No DOM; every change
-// emits `aiSuggestionsChanged`, so both views stay in sync.
+// keeps the suggested tags, minus the AI blacklist. When the background script
+// cannot fetch the image, it is taken from the page (`image-capture.js`) and
+// sent as data. No rendering; every change emits `aiSuggestionsChanged`, so
+// both views stay in sync.
 import { MESSAGE_ACTIONS } from "../shared/constants.js";
 import { formatTag } from "../shared/tags.js";
 import { state } from "./state.js";
 import { emit, EVENTS } from "./events.js";
-import { getTargetImageURL } from "./page.js";
+import { getTargetImageSource } from "./page.js";
+import { captureImageFromPage } from "./image-capture.js";
 
 const analysis = {
   /**
@@ -76,10 +79,63 @@ export function getSuggestedTags() {
   return [...new Set(getSuggestedEntries().map(([tag]) => tag).filter(Boolean))];
 }
 
+/** Sends an analyze request; resolves to the response, or `{ runtimeError }` if it was not delivered. */
+function requestAnalysis(payload) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.analyzeImage, ...payload }, (response) => {
+      const runtimeError = chrome.runtime.lastError;
+      resolve(runtimeError ? { runtimeError: runtimeError.message } : response);
+    });
+  });
+}
+
+/**
+ * The background script fetches the image by URL (it has host access and
+ * keeps the original file). If that fails, or the URL is a page-only blob:
+ * address, the image is taken from the page and sent as data. Resolves to
+ * the final response, or null when a newer analysis replaced this one.
+ */
+async function runAnalysis(analysisId, source, threshold) {
+  const isCurrent = () => analysis.activeId === analysisId;
+  let backgroundFailure = "";
+  if (!source.url.startsWith("blob:")) {
+    const response = await requestAnalysis({ analysisId, imgUrl: source.url, threshold });
+    if (!response?.imageFetchFailed) return response;
+    backgroundFailure = response.error;
+  }
+  if (!isCurrent()) return null;
+  setStatus("Getting the image from the page...", "working");
+  let imageData;
+  try {
+    imageData = await captureImageFromPage(source);
+  } catch (error) {
+    return { success: false, error: `Could not get the image for analysis. ${backgroundFailure ? `${backgroundFailure} ` : ""}From the page: ${error.message}.` };
+  }
+  if (!isCurrent()) return null;
+  return requestAnalysis({ analysisId, imageData, threshold });
+}
+
+function finishAnalysis(analysisId, threshold, response) {
+  if (analysisId !== analysis.activeId) return;
+  analysis.activeId = null;
+  if (response?.runtimeError) {
+    analysis.phase = "error";
+    setStatus(`Could not start analysis: ${response.runtimeError}`, "error");
+  } else if (response?.success && Array.isArray(response.data)) {
+    analysis.rawTags = response.data;
+    analysis.lastThreshold = threshold;
+    analysis.phase = "done";
+    setStatus(`Fetched ${response.data.length} tags using threshold ${threshold.toFixed(2)}.`, "success");
+  } else {
+    analysis.phase = "error";
+    setStatus(`Analysis failed: ${response?.error || "ComfyUI returned an invalid response."}`, "error");
+  }
+}
+
 /** Starts WD14 analysis of the page image; progress and results arrive as events. */
 export function startAnalysis() {
-  const imgUrl = getTargetImageURL();
-  if (!imgUrl) {
+  const source = getTargetImageSource();
+  if (!source) {
     setStatus("No image found on this page.", "error");
     return;
   }
@@ -90,25 +146,11 @@ export function startAnalysis() {
   analysis.phase = "busy";
   setStatus("Connecting to ComfyUI...", "working");
 
-  chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.analyzeImage, analysisId, imgUrl, threshold: requestedThreshold }, (response) => {
-    const runtimeError = chrome.runtime.lastError;
-    if (analysisId !== analysis.activeId) return;
-    analysis.activeId = null;
-    if (runtimeError) {
-      analysis.phase = "error";
-      setStatus(`Could not start analysis: ${runtimeError.message}`, "error");
-      return;
-    }
-    if (response?.success && Array.isArray(response.data)) {
-      analysis.rawTags = response.data;
-      analysis.lastThreshold = requestedThreshold;
-      analysis.phase = "done";
-      setStatus(`Fetched ${response.data.length} tags using threshold ${requestedThreshold.toFixed(2)}.`, "success");
-    } else {
-      analysis.phase = "error";
-      setStatus(`Analysis failed: ${response?.error || "ComfyUI returned an invalid response."}`, "error");
-    }
-  });
+  runAnalysis(analysisId, source, requestedThreshold)
+    .catch((error) => ({ success: false, error: error.message }))
+    .then((response) => {
+      if (response !== null) finishAnalysis(analysisId, requestedThreshold, response);
+    });
 }
 
 export function initAiAnalysis({ threshold }) {

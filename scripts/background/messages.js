@@ -52,9 +52,9 @@ export function handleMessage(request, sender, sendResponse) {
   if (request.action === MESSAGE_ACTIONS.analyzeImage) {
     const tabId = sender.tab?.id;
     const reportProgress = (message) => sendAnalysisProgress(tabId, request.analysisId, message);
-    analyzeImageWithWd14(request.imgUrl, request.threshold, reportProgress)
+    analyzeImageWithWd14({ imgUrl: request.imgUrl, imageData: request.imageData }, request.threshold, reportProgress)
       .then((data) => sendResponse({ success: true, data }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+      .catch((error) => sendResponse({ success: false, error: error.message, imageFetchFailed: error.imageFetchFailed === true }));
     return true;
   }
 

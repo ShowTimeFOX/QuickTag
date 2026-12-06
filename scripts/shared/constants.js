@@ -145,9 +145,12 @@ export const BACKUP_FORMAT = "quicktag-lazymod-backup";
 export const BACKUP_VERSION = 1;
 
 // Changing the ComfyUI host or port also requires updating `host_permissions`
-// in manifest.json.
+// in manifest.json. The browser tests rewrite COMFYUI_BASE_URL in their
+// temporary copy (to a mock server): keep it a single-line string literal.
 export const COMFYUI_BASE_URL = "http://127.0.0.1:8188";
 export const WD14_NODE_TYPE = "WD14Tagger|pysssss";
+// Largest image sent to ComfyUI, fetched or captured from the page.
+export const MAX_ANALYSIS_IMAGE_BYTES = 32 * 1024 * 1024;
 
 // File Hub (Assets tab). The background script fetches the catalogue and
 // package files (the download endpoints send no CORS headers); the
