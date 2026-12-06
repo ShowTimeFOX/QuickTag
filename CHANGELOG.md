@@ -1,13 +1,58 @@
 ## [2.0.0] - Unreleased
 
+### Added
+
+- Video support for AI analysis. **Settings › Current page profile** has a
+  **Video** element picker (`videoSelector` in the profile, `video` on `.*`;
+  empty turns video detection off for that profile). The picker finds a video
+  under overlays. The AI button analyzes the profile's video when its selector
+  is set explicitly, when the page has no image, or when the video is at least
+  as large as the image.
+- Automatic frame sampling: AI analysis of a video captures one frame every
+  N seconds (**Settings › AI suggestions › Video frame sampling**, 1 s to
+  60 min, default 10 s, saved as `lazymod_video_sample_interval`; a profile
+  can override it with `videoSampleInterval`). At most 40 frames per run; the
+  interval widens for longer videos. Frames come from a hidden copy of the
+  video, so page playback is not touched (when a copy cannot load, the page
+  video is used and its time and play state are restored). Frames are sent to
+  ComfyUI one at a time, and the tags are combined: a tag's tooltip says in
+  how many frames it was found. The AI button becomes **Stop** during a run
+  and keeps the frames analyzed so far. Live streams and videos that cannot
+  seek analyze the current frame only; frames that cannot be read
+  (cross-origin video without CORS) or seeked are skipped with a note, and the
+  run stops when ComfyUI is unreachable or two frames fail in a row.
+- Focus Mode video view: when the analysis target is a video, the preview
+  shows the video with **Play**/**Pause**, **Stop** (back to the start), a
+  seek bar, mute, previous/next sampled frame, one-frame steps,
+  **Capture frame** (adds the current frame and analyzes it), and
+  **Analyze video** / **Stop analysis**. A strip shows the sampled frames
+  with their status; click a frame to show it as an image in the preview
+  (the header's **Video** / **Frame** switch goes back and forth), select
+  frames to **Analyze selected** again or **Remove selected** (the tags are
+  recombined without a new request). **Fit**, **1:1**, wheel zoom, and drag
+  work on the video and on a frame like on images. A video that cannot play
+  in Focus Mode (a MediaSource stream, or a copy blocked by the page) still
+  shows a live preview of the page's player, with a short note in the panel
+  header, and the controls drive the page's player.
+
 ### Changed
 
-- Site profiles: "Add profile for this site" starts from the selectors, XPath
-  mode, and separator of the profile used on the page so far (before, always
-  from `.*`), and places the new profile just before the first other profile
-  that matches the page instead of at the top, so more specific profiles for
-  other paths or ports of the same site keep priority. The button is disabled
-  when this site's profile is already active, and shows a saved/error status.
+- Site profiles: **Add profile for** creates a profile for the current page
+  with a chosen scope instead of only one profile per site: **Whole site**
+  (every page on the host and port), **Section** (`/posts/…`, the first path
+  segment and everything under it), **Pages like this** (`/posts/:id`, this
+  path with ID-like segments as wildcards; offered when there are any), or
+  **This page only** (this path; query and hash ignored). The pattern is
+  written for you; scopes that already have a profile are shown as saved or
+  in use and cannot be added again. A new profile starts from the selectors,
+  XPath mode, separator, and sampling interval of the profile used on the
+  page so far (before, always from `.*`), and is placed before broader
+  profiles that match the page and after narrower ones (specificity is
+  estimated from the pattern's literal text), so page profiles stay ahead of
+  the site profile whatever order they are added in; `.*` stays last. The
+  status says when a more specific profile still applies on this page.
+  **Settings › Current page profile** also lists the other profiles that
+  match the page, in order (**Also matches**).
 - The `.*` fallback profile is always listed last in the profile editor.
 - AI analysis: when the background script cannot fetch the page image
   (HTTP error such as hotlink protection, network error, `blob:` URL), the
@@ -22,8 +67,8 @@
 - A site profile with an invalid URL pattern no longer stops profile
   detection (and the tagger) on every page; such a pattern never matches, and
   configuration backups containing one are rejected.
-- "Add profile for this site" on pages without a host (file:, data:) no longer
-  creates a profile that can never match; it explains why it cannot be added.
+- Adding a profile on pages without a host (file:, data:) no longer creates a
+  profile that can never match; it explains why it cannot be added.
 - Firefox: AI analysis failed with "Could not fetch the image from the page:
   NetworkError when attempting to fetch resource" for `http://` images. The
   default Firefox extension CSP upgraded the background request to

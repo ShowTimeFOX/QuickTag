@@ -56,6 +56,9 @@ scripts/
     pack-manager.js     uninstall/undo and installed-pack search — no DOM
     ai-analysis.js      AI suggestion state/request; results are the "AI" palette group (tagger + Focus) — no DOM
     image-capture.js    page image for AI analysis when the background fetch fails (content fetch, then <img> canvas copy) — no UI
+    media-analysis.js   AI button action: image or video analysis, start or stop
+    video-analysis.js   video frames model, automatic sampling runs, re-analysis, tag aggregation — no DOM UI
+    video-frames.js     open a sampling source (hidden copy or page video), seek, capture frames to JPEG — no UI
     ui/                 Shadow-DOM interface components (shell, theme, tabs, palette-panel, ai-settings, ...)
       dom.js            el()/icon()/button() — the safe way to build UI from JS
       shortcut-recorder.js  reusable "press a shortcut" buttons
@@ -66,12 +69,16 @@ scripts/
       pack-ghost-scroll.js  wheel ghost scroll reel (attachGhostScroll: tagger switcher + Focus pack select) + its Settings toggle
       visual-effects.js Reduce visual effects (class on the shadow host)
       ai-settings.js    AI threshold control (Settings)
+      video-settings.js video sampling interval (Settings)
+      focus-video.js    Focus Mode video and single-frame views, playback controls, frame strip (gets a `stage` from focus-image.js)
+      zoom-view.js      pan/zoom (Fit, 1:1, wheel, drag) for one media element; Focus preview for image, video, and frames
   background.js         background entry (registers listeners synchronously)
   background/           messages.js, updates.js, comfyui.js, file-hub.js (all File Hub network requests)
   shared/               used by every context; NO window/document at module level (service worker imports it)
     constants.js        storage keys, message actions, defaults — single source of truth
     shortcuts.js        shortcut match/format (macOS Option fallback); focus-layout.js = layout JSON schema
     file-hub.js         File Hub catalogue/pack validation (unsafe keys, limits, sha256)
+    video-sampling.js   sampling interval validation, frame times, frame tag aggregation (pure)
   editor/               palette editor components
   docs/                 Docs page content (sections.js: plain data, user language) and render.js
   extension-popup.js, palette-editor.js, about-page.js, docs-page.js, permissions-page.js   page entry modules (<script type="module">)
@@ -92,6 +99,11 @@ docs/                   project documents that are not part of the extension (v1
 - Tagger window: title bar and tab strip never shrink; each tab view is its own
   scroll area. Don't give `.lazymod-body` id-level `display` rules (they would
   override the collapse rules).
+- Site profiles are matched in saved order (first match wins, `.*` only as
+  the fallback, always last). Add profiles through `placeSiteProfile` in
+  `shared/site-configs.js` (narrower before broader, by `patternSpecificity`),
+  never by prepending; generated keys and patterns come from
+  `buildProfileScopes`.
 - Chrome's `storage.local` returns object keys sorted. Never rely on stored
   object key order: palettes go through `encodePaletteData` /
   `decodePaletteData`, site profiles through `lazymod_site_profile_order`.

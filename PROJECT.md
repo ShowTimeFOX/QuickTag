@@ -20,13 +20,18 @@ source directory; `manifest.json` contains the shared browser configuration.
 - **AI image analysis:** Send an image to the local ComfyUI-WD14-Tagger
   integration. Review progress, filter suggestions by confidence threshold,
   and exclude selected tags. The confidence threshold is saved locally.
+- **Video analysis:** A site profile can point at a video. AI analysis then
+  samples one frame every N seconds (default 10 s, per-profile override),
+  sends the frames to ComfyUI one at a time, and combines their tags. Focus
+  Mode shows a player with frame stepping, the sampled frames, and manual
+  capture, removal, and re-analysis of frames.
 - **Configuration backup:** Export or import QuickTag settings, including tag
   packs, site profiles, the AI blacklist, window settings, and global
   visibility. Import replaces the current configuration.
 - **Restore defaults:** Clear saved extension data and restore the default
   values after the page is reloaded.
-- **Site profiles:** Configure CSS selectors for tag fields, images, and
-  source links, and the tag separator per site. The element picker
+- **Site profiles:** Configure CSS selectors for tag fields, images, videos,
+  and source links, and the tag separator per site. The element picker
   highlights the selected element; changes save into the site's profile.
 - **Toolbar popup:** Show or hide the tagger across all pages, check the
   ComfyUI connection and available updates, and open the About page. Global
@@ -145,12 +150,12 @@ if you need help.
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
 | `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
-| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions), `image-capture.js` (page image fallback for AI analysis). |
-| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js`, `ai-settings.js` (AI threshold), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js`, `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
+| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI). |
+| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js`, `ai-settings.js` (AI threshold), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
 | `scripts/docs-page.js` | Docs page module: sidebar, one section at a time, `#section` and `#section/question` addresses, previous/next links. |
@@ -193,7 +198,7 @@ if you need help.
   `content/state.js` and react to each other through `content/events.js`
   (`tagsChanged`, `extensionHidden`, `siteProfilesChanged`,
   `blacklistChanged`, `themeChanged`, `paletteChanged`, `focusModeChanged`,
-  `focusTagsChanged`) instead of importing each other.
+  `focusTagsChanged`, `aiSuggestionsChanged`, `videoFramesChanged`) instead of importing each other.
 - Interface elements are built with `document.createElement`, `textContent`,
   and explicit attributes. The packaged `pages/popup.html` template is parsed
   with `DOMParser`; no dynamic data is inserted as HTML.
@@ -283,21 +288,40 @@ if you need help.
   first matching pattern wins; `.*` is only the fallback and is always listed
   last (`orderSiteConfigs`). A profile with an invalid pattern never matches
   (`profileMatchesUrl`) instead of stopping detection, and backups with
-  invalid patterns are rejected. "Add profile for this site" creates a profile
-  keyed by `location.host` (port included) whose pattern matches every page of
-  exactly that host and port, starting from the selectors, XPath mode, and
-  separator of the profile used on the page so far. `placeSiteProfile` puts it
-  directly before the first other profile that matches the page (or before
-  `.*` when none does), so it wins on this site on later loads while more
-  specific profiles listed earlier (another path or port of the same host)
-  keep their priority. The button is disabled once this site's own profile is
-  active and on pages without a host (file:, data:). The active profile is kept while
-  it still matches the URL (`resolveActiveSiteKey`), so storage echoes and the
-  1.5 s page watcher cannot switch away from a profile the user just added.
-  `saveActiveProfileFields()` saves picks and the tag separator; on the `.*`
-  fallback it creates this site's profile first. (Before, the profile pattern
-  was host + path without the port, so it never matched on ports and only
-  matched one page, and picks on `.*` changed every site.)
+  invalid patterns are rejected. **Add profile for** (`#lm-add-profile-scope`
+  and `#lm-add-current-site`) offers the scopes from `buildProfileScopes(url)`,
+  broadest first, each with a generated key and pattern (any scheme, exactly
+  this host and port):
+
+  | Scope | Key | Pattern after the host |
+  | --- | --- | --- |
+  | `site` (Whole site) | `host` | `(?:[/?#]\|$)` |
+  | `section` | `host/posts/*` | `/posts(?:[/?#]\|$)` |
+  | `similar` (Pages like this; only when a segment looks like an ID: digits, 8+ hex, UUID) | `host/posts/:id/edit` | `/posts/[^/?#]+/edit/?(?:[?#]\|$)` |
+  | `page` (This page only; query and hash ignored) | `host/posts/123/edit` | `/posts\/123\/edit/?(?:[?#]\|$)` |
+
+  Scopes whose key already exists are listed as "(saved)" or "(in use)" and
+  disabled; the first free scope is selected. `addProfileForCurrentPage(scope)`
+  copies the selectors, XPath mode, separator, and sampling interval of the
+  profile used on the page so far. `placeSiteProfile` inserts it before the
+  first profile that matches the page and is not more specific, else before
+  `.*`. Specificity (`patternSpecificity`) is the number of literal
+  characters a pattern requires (escapes count; classes and optional
+  characters do not), plus 0.5 for patterns ending at the path
+  (`/?(?:[?#]|$)`): page > similar > section > site for generated patterns,
+  and a reasonable estimate for hand-written ones. It is used only for
+  placement; detection always follows the saved order, which users can change
+  in **Edit profiles**. After adding, the active profile is detected from the
+  new order (a narrower existing profile can still win; the status says so).
+  The summary's **Also matches** row lists the other matching profiles in
+  order (`getMatchingProfileKeys`). Pages without a host get no scopes. The
+  active profile is kept while it still matches the URL
+  (`resolveActiveSiteKey`), so storage echoes and the 1.5 s page watcher
+  cannot switch away from a profile the user just added.
+  `saveActiveProfileFields()` saves picks and the tag separator into the
+  active profile; on the `.*` fallback it creates the Whole site profile
+  first (and refuses when a profile with that key exists but no longer
+  matches, instead of overwriting its pattern).
 - **Tag separator** (`tagSeparator` in a site profile, default a space;
   `shared/tags.js` `splitTagText` / `joinTags`). `page.js` reads and writes
   the tag field with it; whitespace separators split on any whitespace, other
@@ -311,7 +335,65 @@ if you need help.
   "Suggestions") once an analysis has run; selecting it is view state in each
   palette, never written to `lazymod_global_palettes`, so it cannot clash
   with a pack group named "AI". The threshold control is in Settings
-  (`ui/ai-settings.js`).
+  (`ui/ai-settings.js`). Every analysis is a run (`beginAnalysisRun`): a
+  newer run, Stop, or hiding the tagger makes the older run's answers be
+  ignored. A tag can carry a detail (`getSuggestionDetail`), shown as the chip
+  tooltip.
+- **Video analysis.** The analysis target (`page.js` `getAnalysisTarget()`)
+  is the profile's video (`videoSelector`; `.*` defaults to `video`, an empty
+  selector turns video off) when that selector is set explicitly (not the
+  default `video`), when there is no image, or when the video's rendered area
+  is at least the image's; otherwise the image. `content/media-analysis.js`
+  starts or stops the matching analysis from the AI buttons.
+  `content/video-analysis.js` holds the frames
+  (`{id, time, imageData, thumbnail, manual, status, tags, error, selected}`)
+  and emits `videoFramesChanged`. `startVideoAnalysis` opens a sampling
+  source (`video-frames.js` `openSamplingSource`): a hidden `<video>` copy of
+  an `http(s)`/`data:` source, so page playback is untouched; for `srcObject`,
+  `blob:` (MediaSource), or a copy that fails to load, the page video itself,
+  whose time and play state are restored on close. `shared/video-sampling.js`
+  `planSampleTimes` places frames in the middle of each interval, at most
+  `VIDEO_SAMPLING.maxFrames` (40, the interval widens for longer videos);
+  live or unseekable videos get one frame at the current time. Each frame is
+  seeked (10 s timeout), drawn to a canvas (JPEG, longest side at most
+  1280 px, plus a 160 px thumbnail), and sent to ComfyUI as `imageData`, one
+  request at a time. `aggregateFrameTags` combines the tags (most frames
+  first), with "In N of M frames" as the detail. A tainted canvas
+  (`SecurityError`, cross-origin video without CORS) retries once with a
+  `crossOrigin="anonymous"` copy; unreadable, unseekable, or unloaded frames
+  are skipped and noted. The run stops on an unreachable ComfyUI
+  (`comfyUnavailable` in the background response), a runtime error, or two
+  failed frames in a row. The interval is `lazymod_video_sample_interval`
+  (seconds, 1 to 3600, default 10; `ui/video-settings.js`), overridden by a
+  profile's `videoSampleInterval`.
+- **Focus Mode preview** (`ui/focus-image.js`). Image, video, and a
+  selected video frame share one viewport and one pan/zoom model
+  (`ui/zoom-view.js`): the media element is absolutely positioned and sized
+  from a scale; Fit (never upscaled) or 1:1 is the `imageZoom` pref; the
+  wheel zooms around the pointer, dragging pans (clamped), and the zoom
+  label or a double-click resets. The panel hands the video view a `stage`
+  (`show(media, width, height)`, `setSize`, `setMessage`); media shown
+  before stay attached but hidden.
+- **Focus Mode video view** (`ui/focus-video.js`), used when the analysis
+  target is a video. The video is a separate `<video>` (no native controls,
+  which would not follow zoom) with the same source or `srcObject` stream.
+  When it cannot play there (MediaSource `blob:` source, or a copy blocked
+  by the page's CSP or server), a canvas mirrors the page's player, drawn
+  each animation frame while it plays and on its media events, and the
+  controls drive the page's player; a short note in the panel header (its
+  tooltip has the reason) says so. Controls: Play/Pause, Stop (pause, back
+  to 0 when the duration is known), seek bar, mute, previous/next sampled
+  frame, 1/30 s steps, Capture frame (`captureFrame`, analyzed right away),
+  and Analyze video / Stop analysis. Clicking a frame in the strip switches
+  to the Frame view: its JPEG is decoded with `createImageBitmap` from a
+  Blob (a `data:` `<img>` would fall under the page's img-src CSP) onto a
+  canvas at the captured size, and the video is paused at that time. The
+  header's Video / Frame switch goes back and forth (the Frame button keeps
+  the last frame); in the Frame view, previous/next show the neighboring
+  frame, and Play, steps, and the seek bar return to the video. Removing the
+  shown frame returns to the video. Selected frames can be analyzed again
+  (`analyzeFrames`) or removed (`removeFrames`, recombined without a
+  request). Playback pauses and the mirror stops when Focus Mode closes.
 - **Palettes** in the tagger and Focus Mode share one structure: group tabs,
   category sub-tabs, or Flat view (category labels with all tags of the
   group; Focus Mode saves it as the `paletteFlat` pref), and **+ All** on the
@@ -571,7 +653,12 @@ tab (against a local mock File Hub), the pack switcher (real mouse and wheel
 input, search, native dropdown scrolling, wheel ghost scroll and its setting,
 uninstall and undo), the background script, the popup, and
 the editor, and AI analysis against a local mock ComfyUI (including images
-that need the page fallback and an `http://` image on a non-loopback host).
+that need the page fallback and an `http://` image on a non-loopback host),
+and video analysis (a WebM generated in the browser: the picker and interval
+setting, automatic sampling, Stop, the Focus Mode video view (Play/Stop, frame
+steps, the Video / Frame switch, Fit / 1:1 / wheel zoom, capture, removal),
+CORS and non-CORS cross-origin videos, a live stream, and a MediaSource
+stream shown through the mirrored page player).
 Then load the repository root in each target browser for the manual checks
 listed in that README. Analysis with a real WD14 model still requires a
 running ComfyUI instance with the WD14 node installed.

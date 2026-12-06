@@ -25,7 +25,10 @@ ComfyUI installation with the WD14 Tagger node.
 - Analyze the current image with ComfyUI-WD14-Tagger (**AI** in the tag
   palettes); suggested tags appear as an "AI" group at the start of the groups.
   Adjust the confidence threshold in Settings.
-- Configure site profiles: selectors for tag fields, images, and source links,
+- Analyze videos too: frames are sampled automatically (every 10 s by
+  default) and their tags combined; Focus Mode adds a player with frame
+  stepping and manual frame capture.
+- Configure site profiles: selectors for tag fields, images, videos, and source links,
   and the tag separator each site uses (space, comma, or another character).
 - Move, resize, dock, collapse, or hide the tagger. Its layout is remembered
   separately for each site.
@@ -76,16 +79,59 @@ saved into the pack. The palette uses the full height of the tagger window.
 ## Site profiles and tag separator
 
 **Settings › Current page profile** shows the profile used on this page. Pick
-an element to set the tag field, image, or source selector. Changes are saved
-right away in the profile for this site; if the page only matched the `.*`
+an element to set the tag field, image, video, or source selector. Changes are saved
+right away in the matched profile; if the page only matched the `.*`
 fallback, a profile for this site (its host, including any port) is created
-first, so changes never apply to every site or to the `.*` fallback. **Add
-profile for this site** creates that profile directly, starting from the
-selectors used on the page so far. Profiles are checked from top to bottom in
-**Edit profiles**: the first matching URL pattern wins, and `.*` (always
-listed last) is used when none matches. **Tag separator** sets how tags are joined and
+first, so changes never apply to every site or to the `.*` fallback.
+
+Pages of one site can have different layouts (a gallery, a post page, a
+wiki). **Add profile for** creates a profile for just part of the site,
+with the URL pattern written for you:
+
+- **Whole site:** every page on this host and port.
+- **Section:** for example `/posts/…`, the first part of the path and every
+  page under it.
+- **Pages like this:** for example `/posts/:id`, pages with the same path
+  where numbers and other IDs differ (shown when the path has IDs).
+- **This page only:** exactly this path (the query and `#` part are ignored).
+
+The new profile starts from the selectors used on the page so far, then pick
+the elements that differ. Profiles are checked from top to bottom in **Edit
+profiles**: the first matching URL pattern wins, and `.*` (always listed
+last) is used when none matches. A new profile is placed so narrower
+profiles stay above broader ones (This page only › Pages like this ›
+Section › Whole site), whatever order you add them in. **Also matches**
+shows which other profiles match the page, in order. **Tag separator** sets how tags are joined and
 split in this site's tag field: leave it empty for a space, or enter for
 example `, ` for comma-separated sites. Tags themselves keep underscores.
+
+## Video analysis
+
+Pick the page's player with **Pick element** next to **Video** (the picker
+finds the video under overlays and controls). The `.*` fallback uses the first
+`<video>` on the page; an empty video selector turns video detection off for
+that profile. **AI** analyzes the video instead of the image when the
+profile's video selector is set, when the page has no image, or when the
+video is at least as large as the image.
+
+Video analysis samples one frame every N seconds, set in **Settings › AI
+suggestions › Video frame sampling** (1 s to 60 min, default 10 s). A profile
+can override it with `"videoSampleInterval": <seconds>` in **Edit profiles**.
+A run analyzes at most 40 frames; for longer videos the frames are spread
+evenly over the whole video. Frames are read from a hidden copy of the video,
+so the page keeps playing where it is, and they go to ComfyUI one at a time.
+The suggestions combine all frames; hover a tag to see in how many frames it
+was found. During a run the AI button reads **Stop**; stopping keeps the tags
+of the frames analyzed so far.
+
+Limitations:
+
+- A video from another site can only be read if that site allows it (CORS).
+  Chrome blocks such frames otherwise, and the run reports that they could
+  not be read.
+- Live streams and videos that cannot seek analyze the current frame only;
+  add more with **Capture frame** in Focus Mode.
+- The run stops when ComfyUI is not reachable or two frames in a row fail.
 
 ## Switching, searching, and uninstalling tag packs
 
@@ -121,7 +167,21 @@ Mode**, to open a full-screen workspace:
 - **Image:** the page image found by the site profile, fitted to the panel or
   at 1:1, with its dimensions. Scroll to zoom around the pointer and drag to
   move the image; double-click, the zoom percentage, **Fit**, or **1:1** reset
-  the view.
+  the view. When AI would analyze a video, this panel shows the **Video**
+  instead, with **Play**/**Pause**, **Stop** (back to the start), a seek bar,
+  mute, previous/next sampled frame, one-frame steps back and forward,
+  **Capture frame** (adds the current frame and analyzes it), and **Analyze
+  video** / **Stop analysis**. Below it, the sampled frames show their time
+  and status. Click a frame to show it as an image in the panel; the
+  **Video** / **Frame** switch in the panel header goes back and forth. In
+  the frame view, previous/next show the neighboring frame. Select frames to
+  **Analyze selected** again, or **Remove selected** (the suggestions are
+  recombined right away). **Fit**, **1:1**, scroll to zoom, and drag work on
+  the video and on frames like on images. A video that streams through the
+  page's own player (MediaSource) cannot be copied: the panel then shows a
+  live preview of the page's player, the note "Showing the page's player"
+  appears in the header (hover it for why), and the controls drive the
+  page's player.
 - **Tags:** click a badge to mute it (it leaves the page's tag field but stays
   in the list) and click again to switch it back on; `×` removes it. Type in
   the input to add tags (Enter, space, or comma separate them). Next to the
@@ -249,8 +309,9 @@ Firefox closes. Unpacked extensions are not installed or updated automatically.
    installation instructions in its
    [GitHub repository](https://github.com/pythongosssss/ComfyUI-WD14-Tagger).
 3. Restart ComfyUI after installing the node.
-4. Open a page with an image and select **AI** in the tag palettes. The
-   suggested tags appear in the "AI" group at the start of the groups.
+4. Open a page with an image or video and select **AI** in the tag palettes.
+   The suggested tags appear in the "AI" group at the start of the groups.
+   See [Video analysis](#video-analysis) for videos.
 
 The extension's **Docs** page (open **About**, then **Open the Docs**) has
 step-by-step setup instructions and a Troubleshooting section.

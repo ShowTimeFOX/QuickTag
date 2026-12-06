@@ -31,6 +31,14 @@
 /** What's New, newest first. `highlights` use the same inline text. */
 export const RELEASES = [
   {
+    version: "2.0.0",
+    label: "In development",
+    highlights: [
+      "**AI suggestions for videos**: QuickTag picks frames from the video by itself (one every 10 seconds unless you change it) and combines what it finds. In Focus Mode you can step through the video, add frames, and remove the ones you don't want.",
+      "**Site profiles** for part of a site: give a section, pages like this one, or a single page its own profile when its layout differs. The more specific profile always wins, and picks never change other sites.",
+    ],
+  },
+  {
     version: "1.2.0",
     label: "November 2026",
     highlights: [
@@ -140,6 +148,21 @@ export const DOCS_SECTIONS = [
           "The \"AI\" group is never saved into your pack.",
         ],
       },
+      { heading: "AI suggestions for videos", since: "2.0.0" },
+      {
+        p: "On a page with a video, **AI** looks at the video instead of the image when you picked the video in your site profile, when there is no image, or when the video is the bigger of the two. QuickTag takes one frame every few seconds, has each frame analyzed, and combines the results. Hover a suggested tag to see in how many frames it was found. The video on the page keeps playing where it is.",
+      },
+      {
+        list: [
+          "**Settings › AI suggestions › Video frame sampling**: how often a frame is taken (from 1 second to 60 minutes, 10 seconds by default). At most 40 frames are analyzed; for long videos they are spread over the whole video.",
+          "While it works, the AI button says **Stop**. Stopping keeps the tags of the frames analyzed so far.",
+          "Live streams: only the current frame is analyzed. Add more frames with **Capture frame** in Focus Mode.",
+          "In Focus Mode the image panel shows the video, with **Play** and **Stop** below it. Jump to the previous or next analyzed frame, step one frame back or forward, and click **Capture frame** to add the frame you see.",
+          "Click a frame below the video to see it as a still picture. **Video** and **Frame** at the top of the panel switch between the two. **Fit**, **1:1**, and scrolling to zoom work like they do for images.",
+          "Select frames to **Analyze selected** again or **Remove selected**.",
+          "\"Showing the page's player\" at the top of the panel: this video can't be copied into Focus Mode, so you see the page's own player, and the buttons control it.",
+        ],
+      },
       { heading: "Set up AI on your computer" },
       {
         p: "AI suggestions run on your own computer with ComfyUI and the WD14 Tagger node, so your images aren't sent anywhere else. You only need this for AI; everything else works without it.",
@@ -221,11 +244,24 @@ export const DOCS_SECTIONS = [
         steps: [
           "Open a page of the site, then **Settings › Current page profile**.",
           "Click **Pick element** next to **Tag input**, then click the page's tag field. Press `Esc` to cancel.",
-          "Do the same for **Image** and, if you need it, **Source link / field**.",
+          "Do the same for **Image** and, if you need it, **Video** and **Source link / field**.",
           "If the site separates tags with commas, enter `, ` as the **Tag separator**. Leave it empty for spaces.",
         ],
       },
-      { p: "Your picks are saved right away, in a profile for this site that covers all of its pages. **Add profile for this site** creates that profile without picking anything." },
+      { p: "Your picks are saved right away, in a profile for this site that covers all of its pages." },
+      { heading: "Different layouts on one site", since: "2.0.0" },
+      {
+        p: "Some sites use different layouts on different pages, for example a gallery and a post page. Open a page with the other layout, choose what the new profile covers next to **Add profile for**, and click **＋ Add**. Then pick the elements that differ.",
+      },
+      {
+        list: [
+          "**Whole site**: every page of the site.",
+          "**Section**: for example every page under `/posts/`.",
+          "**Pages like this**: pages with the same address except for numbers or IDs, for example every `/posts/:id`.",
+          "**This page only**: just this page.",
+        ],
+      },
+      { p: "The more specific profile always wins: **This page only** comes before **Pages like this**, then **Section**, then **Whole site**, no matter in which order you add them. **Also matches** shows the other profiles that would apply to this page." },
       { heading: "Edit profiles by hand" },
       {
         p: "**Edit profiles** opens all profiles in the editor. Each one has a URL pattern and the three selectors. Profiles higher in the list win when several match. Save with **Save** or `Ctrl+S`.",
@@ -318,7 +354,7 @@ export const DOCS_SECTIONS = [
               { p: "URL patterns are regular expressions, so `*` on its own doesn't mean \"anything\". Use `.*` instead, and `\\d+` for a number:" },
               { code: "Doesn't work:  example.com/posts/*\nWorks:        example\\.com/posts/\\d+\nAlso works:   example\\.com/posts/.*" },
               {
-                p: "**Settings › Current page profile** shows which profile matched. If it still says `.*`, check the pattern for typos, and move your profile above broader ones in **Edit profiles**. The easiest fix is **Add profile for this site**, which writes a pattern for the whole site for you.",
+                p: "**Settings › Current page profile** shows which profile matched. If it still says `.*`, check the pattern for typos, and move your profile above broader ones in **Edit profiles**. The easiest fix is **Add profile for**: choose **Pages like this** (for addresses with IDs) or another scope, and QuickTag writes the pattern for you.",
               },
             ],
           },
@@ -372,6 +408,20 @@ export const DOCS_SECTIONS = [
                   "Start it with `--enable-cors-header` (see [Set up AI](#palette-ai)). Without it, ComfyUI refuses QuickTag.",
                   "\"Node not found\": install WD14 Tagger in ComfyUI, then restart ComfyUI.",
                   "Too many or too few tags? Change the **Threshold** in **Settings › AI suggestions** and run AI again.",
+                ],
+              },
+            ],
+          },
+          {
+            id: "video-frames",
+            q: "AI can't read the video, or analyzes the image instead",
+            a: [
+              {
+                list: [
+                  "\"The video is from another site that does not allow reading its frames\": the video is hosted on a different site that doesn't allow it. The browser blocks QuickTag from seeing those frames, and there's no setting to change that.",
+                  "AI uses the image instead of the video? Click **Pick element** next to **Video** in **Settings › Current page profile** and click the video.",
+                  "Only one frame was analyzed: the video is a live stream or can't be skipped through. Use **Capture frame** in Focus Mode to add more.",
+                  "Too slow or too many frames? Raise **Video frame sampling** in **Settings › AI suggestions**.",
                 ],
               },
             ],
