@@ -52,20 +52,115 @@ export function detectSiteKey(siteConfigs, url) {
 }
 
 /**
- * A copy of `configs` with `profile` stored under `key`, placed so it is the
- * profile detected for `url`: directly before the first other profile that
- * matches `url` (which would otherwise win), or, when none does, after all
- * other site profiles (just before the ".*" fallback). Profiles for other
- * paths, hosts, or ports on the same site keep their place, so a more
- * specific profile listed earlier still wins on its own pages.
+ * How specific a URL pattern is, estimated from its literal text: the number
+ * of characters that must appear in a matching URL (escaped characters count,
+ * character classes, `\d`-style classes, and optional characters do not), plus
+ * a half point for patterns that end at the path (`/?(?:[?#]|$)`, as "This
+ * page only" and "Pages like this" profiles do), so a page profile outranks
+ * a site profile with the same text. Used only to place new profiles; detection
+ * always follows the saved order.
+ */
+export function patternSpecificity(pattern) {
+  if (typeof pattern !== "string") return 0;
+  let literal = 0;
+  let index = 0;
+  let lastWasLiteral = false;
+  while (index < pattern.length) {
+    const char = pattern[index];
+    if (char === "\\") {
+      const next = pattern[index + 1] || "";
+      // \d, \w, \s, \b, ... are classes or anchors; \. \/ \- ... are literal characters.
+      lastWasLiteral = !/[a-z0-9]/i.test(next);
+      if (lastWasLiteral) literal += 1;
+      index += 2;
+    } else if (char === "[") {
+      const close = pattern.indexOf("]", index + 2);
+      index = close < 0 ? pattern.length : close + 1;
+      lastWasLiteral = false;
+    } else if (char === "?" || char === "*") {
+      // The character (or group) before may be missing.
+      if (lastWasLiteral) literal -= 1;
+      lastWasLiteral = false;
+      index += 1;
+    } else if (char === "{") {
+      const close = pattern.indexOf("}", index);
+      if (lastWasLiteral && /^\{0/.test(pattern.slice(index))) literal -= 1;
+      index = close < 0 ? pattern.length : close + 1;
+      lastWasLiteral = false;
+    } else if ("^$()|+.".includes(char)) {
+      // Group syntax ("(?:" counts its "?" here, not as a quantifier).
+      if (char === "(" && pattern[index + 1] === "?") index += 1;
+      if (char === "(" && pattern[index + 1] === ":") index += 1;
+      lastWasLiteral = false;
+      index += 1;
+    } else {
+      literal += 1;
+      lastWasLiteral = true;
+      index += 1;
+    }
+  }
+  return Math.max(0, literal) + (pattern.endsWith(PAGE_END) ? 0.5 : 0);
+}
+
+/**
+ * A copy of `configs` with `profile` stored under `key`, placed so that more
+ * specific profiles come first: directly before the first other profile that
+ * matches `url` and is not more specific (`patternSpecificity`), or, when
+ * none is, just before the ".*" fallback. A new site profile therefore goes
+ * after this site's page and section profiles, and a new page profile before
+ * the site profile. Profiles for other pages keep their place.
  */
 export function placeSiteProfile(configs, key, profile, url) {
   const entries = Object.entries(configs).filter(([profileKey]) => profileKey !== key);
-  let index = entries.findIndex(([profileKey, config]) => profileMatchesUrl(profileKey, config, url));
+  const specificity = patternSpecificity(profile.urlPattern || key);
+  let index = entries.findIndex(
+    ([profileKey, config]) => profileMatchesUrl(profileKey, config, url) && patternSpecificity(config.urlPattern || profileKey) <= specificity,
+  );
   if (index < 0) index = entries.findIndex(([profileKey]) => profileKey === FALLBACK_SITE_KEY);
   if (index < 0) index = entries.length;
   entries.splice(index, 0, [key, profile]);
   return Object.fromEntries(entries);
+}
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+// Any scheme, then exactly this host and port.
+const hostPattern = (host) => `^[a-z][a-z0-9+.-]*://${escapeRegExp(host)}`;
+// The path ends here (an optional trailing slash, then the query, hash, or end).
+const PAGE_END = "/?(?:[?#]|$)";
+// Path segments that look like IDs: numbers, long hex strings, UUIDs.
+const ID_SEGMENT = /^(?:\d+|[0-9a-f]{8,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/**
+ * The profiles that can be created for `url`, broadest first: `{ scope, key,
+ * label, pattern }` with scope "site" (every page on this host and port),
+ * "section" (the first path segment and everything under it), "similar"
+ * (this path with ID-like segments as wildcards, offered only when there are
+ * any), and "page" (this path only; query and hash are ignored). Empty for
+ * URLs without a host (file:, data:, about:).
+ */
+export function buildProfileScopes(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return [];
+  }
+  const host = parsed.host;
+  if (!host) return [];
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  const scopes = [{ scope: "site", key: host, label: "Whole site", detail: host, pattern: `${hostPattern(host)}(?:[/?#]|$)` }];
+  if (segments.length) {
+    const first = segments[0];
+    scopes.push({ scope: "section", key: `${host}/${first}/*`, label: "Section", detail: `/${first}/…`, pattern: `${hostPattern(host)}/${escapeRegExp(first)}(?:[/?#]|$)` });
+  }
+  if (segments.some((segment) => ID_SEGMENT.test(segment))) {
+    const shown = segments.map((segment) => (ID_SEGMENT.test(segment) ? ":id" : segment)).join("/");
+    const pattern = segments.map((segment) => (ID_SEGMENT.test(segment) ? "[^/?#]+" : escapeRegExp(segment))).join("/");
+    scopes.push({ scope: "similar", key: `${host}/${shown}`, label: "Pages like this", detail: `/${shown}`, pattern: `${hostPattern(host)}/${pattern}${PAGE_END}` });
+  }
+  const path = segments.join("/");
+  scopes.push({ scope: "page", key: `${host}/${path}`, label: "This page only", detail: `/${path}`, pattern: `${hostPattern(host)}${path ? `/${escapeRegExp(path)}` : ""}${PAGE_END}` });
+  return scopes;
 }
 
 /** Lenient shape check used when importing a configuration backup. */

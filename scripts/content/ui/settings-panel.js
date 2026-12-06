@@ -4,7 +4,7 @@ import { FALLBACK_SITE_KEY, LOG_PREFIX, MESSAGE_ACTIONS, createDefaultSiteConfig
 import { state } from "../state.js";
 import { on, EVENTS } from "../events.js";
 import { requestExtensionPage } from "../messaging.js";
-import { addProfileForCurrentPage, getActiveSiteConfig, getCurrentSiteKey, isCurrentSiteProfileActive, saveActiveProfileFields } from "../site-profiles.js";
+import { addProfileForCurrentPage, getActiveSiteConfig, getMatchingProfileKeys, getProfileScopes, saveActiveProfileFields } from "../site-profiles.js";
 import { DEFAULT_TAG_SEPARATOR, normalizeTagSeparator } from "../../shared/tags.js";
 import { exportConfiguration, readBackupFile, replaceConfiguration, resetConfiguration } from "../config-backup.js";
 import { $, shell } from "./shell.js";
@@ -28,6 +28,10 @@ export function renderSettingsUI() {
   // Long values are truncated in a narrow window; the tooltip shows them in full.
   Object.assign($("#lm-settings-profile"), { textContent: state.activeSiteKey, title: state.activeSiteKey });
   Object.assign($("#lm-settings-pattern"), { textContent: pattern, title: pattern });
+  // The profiles this one wins over here, in the order they would be used.
+  const others = getMatchingProfileKeys().filter((key) => key !== state.activeSiteKey);
+  const matches = others.join(" › ") || "None";
+  Object.assign($("#lm-settings-matches"), { textContent: matches, title: others.length ? `Also matching this page, in order: ${matches}` : "Only the matched profile applies here." });
   [
     ["#lm-settings-tag-selector", config.tagInputSelector],
     ["#lm-settings-img-selector", config.imgSelector],
@@ -38,7 +42,7 @@ export function renderSettingsUI() {
     field.textContent = value || "Not configured";
     field.title = value || "Not configured";
   });
-  renderAddProfileButton();
+  renderAddProfile();
   // Don't overwrite what the user is typing.
   const separatorInput = $("#lm-tag-separator");
   if (separatorInput !== shell.root.activeElement) {
@@ -55,17 +59,45 @@ export function renderSettingsUI() {
   previewElement.title = blacklist.join(", ") || "No excluded tags";
 }
 
-/** "Add profile for this site" does nothing once this site's own profile is active. */
-function renderAddProfileButton() {
+const SCOPE_TITLES = {
+  site: (scope) => `Every page on ${scope.detail}`,
+  section: (scope) => `${scope.detail.replace("/…", "")} and every page under it`,
+  similar: (scope) => `Pages like ${scope.detail} (:id stands for any ID)`,
+  page: (scope) => `Only ${scope.detail} (any query or #hash)`,
+};
+
+/**
+ * "Add profile for [scope] + Add": the scopes for this page, broadest first.
+ * Scopes that already have a profile are listed but cannot be picked. The
+ * first free scope is selected, unless the user already chose another free one.
+ */
+function renderAddProfile() {
+  const select = $("#lm-add-profile-scope");
   const button = $("#lm-add-current-site");
-  const siteKey = getCurrentSiteKey();
-  const active = isCurrentSiteProfileActive();
-  button.disabled = active || !siteKey;
-  button.title = active
-    ? `This page already uses the profile for ${siteKey}.`
-    : siteKey
-      ? `Create a profile for every page on ${siteKey} and use it here`
-      : "This page has no host name, so it cannot have a site profile.";
+  const scopes = getProfileScopes();
+  const previous = select.value;
+  select.replaceChildren(
+    ...scopes.map((scope) => {
+      const option = document.createElement("option");
+      option.value = scope.scope;
+      option.textContent = `${scope.label}: ${scope.detail}${scope.active ? " (in use)" : scope.exists ? " (saved)" : ""}`;
+      option.title = `${SCOPE_TITLES[scope.scope](scope)}. Profile name: ${scope.key}`;
+      option.disabled = scope.exists;
+      return option;
+    }),
+  );
+  const free = scopes.filter((scope) => !scope.exists);
+  select.value = (free.find((scope) => scope.scope === previous) || free[0])?.scope || "";
+  select.disabled = !scopes.length;
+  const chosen = free.find((scope) => scope.scope === select.value);
+  button.disabled = !chosen;
+  const title = !scopes.length
+    ? "This page has no host name, so it cannot have a site profile. Add a URL pattern for it with Edit profiles."
+    : chosen
+      ? `Create a profile for: ${SCOPE_TITLES[chosen.scope](chosen)}`
+      : "Every kind of profile for this page already exists. Change them with Edit profiles.";
+  button.title = title;
+  select.title = chosen ? `${SCOPE_TITLES[chosen.scope](chosen)}. Profile name: ${chosen.key}` : title;
 }
 
 function reloadPageSoon(message) {
@@ -139,14 +171,22 @@ async function saveTagSeparator() {
 }
 
 export function initSettingsPanel() {
+  $("#lm-add-profile-scope").addEventListener("change", renderAddProfile);
   $("#lm-add-current-site").onclick = async () => {
-    const saving = addProfileForCurrentPage();
-    // The profile is active as soon as the call starts; show it before the save finishes.
+    const scope = getProfileScopes().find((item) => item.scope === $("#lm-add-profile-scope").value);
+    if (!scope || scope.exists) return;
+    const saving = addProfileForCurrentPage(scope.scope);
+    // The active profile is set as soon as the call starts; show it before the save finishes.
     renderActiveSiteBadge();
     renderSettingsUI();
     try {
-      await saving;
-      setConfigStatus(`Profile ${state.activeSiteKey} saved. It is used on every page of this site.`, "success");
+      const active = await saving;
+      setConfigStatus(
+        active === scope.key
+          ? `Profile ${scope.key} saved and used here. It covers: ${SCOPE_TITLES[scope.scope](scope)}.`
+          : `Profile ${scope.key} saved. On this page the more specific profile ${active} still comes first.`,
+        "success",
+      );
     } catch (error) {
       console.error(`${LOG_PREFIX} Could not save the site profile.`, error);
       setConfigStatus(`Could not save the site profile: ${error.message}`, "error");

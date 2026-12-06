@@ -206,6 +206,10 @@
             <span>URL pattern</span>
             <code id="lm-settings-pattern">.*</code>
           </div>
+          <div class="lazymod-settings-row">
+            <span>Also matches</span>
+            <code id="lm-settings-matches">None</code>
+          </div>
         </div>
         <div class="lazymod-settings-fields">
           <div class="lazymod-settings-field">
@@ -251,7 +255,12 @@
               autocomplete="off"
             />
           </div>
-          <p class="lazymod-settings-hint">Picked selectors and the separator are saved right away in this site's profile (created when needed).</p>
+          <p class="lazymod-settings-hint">Picked selectors and the separator are saved right away in the matched profile (on .*, a Whole site profile is created first).</p>
+        </div>
+        <div class="lazymod-add-profile">
+          <label for="lm-add-profile-scope">Add profile for</label>
+          <select class="lazymod-input" id="lm-add-profile-scope"></select>
+          <button type="button" class="lazymod-btn" id="lm-add-current-site" title="Create a profile for the selected part of this site and use it here">＋ Add</button>
         </div>
         <div class="lazymod-settings-actions">
           <button type="button" class="lazymod-btn lazymod-btn-accent" id="lm-edit-site-configs">
@@ -260,7 +269,6 @@
             </svg>
             <span>Edit profiles</span>
           </button>
-          <button type="button" class="lazymod-btn" id="lm-add-current-site" title="Create a profile for every page on this site and use it here">＋ Add profile for this site</button>
         </div>
       </div>
 

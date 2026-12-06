@@ -1129,6 +1129,33 @@
   font-size: 12px;
 }
 
+/* "Add profile for [scope] + Add": the scope list takes the free width and truncates. */
+.lazymod-add-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.lazymod-add-profile label {
+  flex: 0 0 auto;
+  color: var(--lm-text);
+  white-space: nowrap;
+}
+
+.lazymod-add-profile select {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.lazymod-add-profile .lazymod-btn {
+  flex: 0 0 auto;
+}
+
 /* Matched profile / URL pattern: the label keeps its width, the value
    shrinks and truncates (full text in its tooltip), so a narrow docked
    window never overflows. */
