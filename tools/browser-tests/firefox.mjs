@@ -15,6 +15,7 @@ import { runSettingsChecks, runPermissionPageChecks } from "./settings-checks.mj
 import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
 import { runAiImageChecks } from "./ai-image-checks.mjs";
+import { runVideoChecks } from "./video-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -218,6 +219,7 @@ try {
   await runPaletteChecks(adapters);
   await runTitleBarChecks(adapters);
   await runAiImageChecks(adapters);
+  await runVideoChecks(adapters);
 
   // BiDi refuses direct navigation to moz-extension:// URLs, so a web page
   // navigates there itself (the test copy exposes these pages as WAR).
