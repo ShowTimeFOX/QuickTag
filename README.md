@@ -79,8 +79,11 @@ saved into the pack. The palette uses the full height of the tagger window.
 an element to set the tag field, image, or source selector. Changes are saved
 right away in the profile for this site; if the page only matched the `.*`
 fallback, a profile for this site (its host, including any port) is created
-first, so changes never apply to every site. **Add profile for this site**
-creates that profile directly. **Tag separator** sets how tags are joined and
+first, so changes never apply to every site or to the `.*` fallback. **Add
+profile for this site** creates that profile directly, starting from the
+selectors used on the page so far. Profiles are checked from top to bottom in
+**Edit profiles**: the first matching URL pattern wins, and `.*` (always
+listed last) is used when none matches. **Tag separator** sets how tags are joined and
 split in this site's tag field: leave it empty for a space, or enter for
 example `, ` for comma-separated sites. Tags themselves keep underscores.
 

@@ -28,6 +28,8 @@ changes.
 - **Versioning.** `manifest.json` `version` stays at the last release while the
   CHANGELOG has `[x.y.z] - Unreleased`. Bump it only when releasing, and update
   the Gist `update.json` last (see `PROJECT.md` → Releases).
+- **Commit messages.** No AI co-author trailers (`Co-Authored-By: …`) or
+  other automated attribution lines in commit messages.
 - **One shared `manifest.json`.** Never split it into per-browser manifests or
   add a build step that generates them. It intentionally declares both
   `background.service_worker` (Chrome) and `background.scripts` (Firefox).
@@ -53,6 +55,7 @@ scripts/
     file-hub.js         File Hub install records (Assets tab) — no DOM
     pack-manager.js     uninstall/undo and installed-pack search — no DOM
     ai-analysis.js      AI suggestion state/request; results are the "AI" palette group (tagger + Focus) — no DOM
+    image-capture.js    page image for AI analysis when the background fetch fails (content fetch, then <img> canvas copy) — no UI
     ui/                 Shadow-DOM interface components (shell, theme, tabs, palette-panel, ai-settings, ...)
       dom.js            el()/icon()/button() — the safe way to build UI from JS
       shortcut-recorder.js  reusable "press a shortcut" buttons
@@ -109,8 +112,8 @@ docs/                   project documents that are not part of the extension (v1
   Untrusted JSON must be checked with `hasUnsafeKeys`/`isSafeKey`
   (`shared/validation.js`) before keys are copied into objects.
 - The browser tests load a temporary copy of the extension with
-  `FILE_HUB_BASE_URL` rewritten to a local mock hub; keep that constant a
-  single-line string literal.
+  `FILE_HUB_BASE_URL` and `COMFYUI_BASE_URL` rewritten to local mocks; keep
+  those constants single-line string literals.
 
 ## Validation
 

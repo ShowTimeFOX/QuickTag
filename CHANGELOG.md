@@ -1,3 +1,34 @@
+## [2.0.0] - Unreleased
+
+### Changed
+
+- Site profiles: "Add profile for this site" starts from the selectors, XPath
+  mode, and separator of the profile used on the page so far (before, always
+  from `.*`), and places the new profile just before the first other profile
+  that matches the page instead of at the top, so more specific profiles for
+  other paths or ports of the same site keep priority. The button is disabled
+  when this site's profile is already active, and shows a saved/error status.
+- The `.*` fallback profile is always listed last in the profile editor.
+- AI analysis: when the background script cannot fetch the page image
+  (HTTP error such as hotlink protection, network error, `blob:` URL), the
+  image is taken from the page instead: a fetch from the page, then a copy of
+  the loaded image. Errors name the image URL and why each way failed, and
+  each failure is logged with its URL, context, and reason. Relative image
+  URLs in the source field are resolved against the page, and web pages
+  returned instead of an image are rejected.
+
+### Fixed
+
+- A site profile with an invalid URL pattern no longer stops profile
+  detection (and the tagger) on every page; such a pattern never matches, and
+  configuration backups containing one are rejected.
+- "Add profile for this site" on pages without a host (file:, data:) no longer
+  creates a profile that can never match; it explains why it cannot be added.
+- Firefox: AI analysis failed with "Could not fetch the image from the page:
+  NetworkError when attempting to fetch resource" for `http://` images. The
+  default Firefox extension CSP upgraded the background request to
+  `https://`; the manifest now sets the extension page CSP explicitly.
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

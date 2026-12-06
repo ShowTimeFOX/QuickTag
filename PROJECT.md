@@ -149,7 +149,7 @@ if you need help.
 | `scripts/background.js` | Background entry module; registers event listeners. |
 | `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
-| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search). |
+| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions), `image-capture.js` (page image fallback for AI analysis). |
 | `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js`, `ai-settings.js` (AI threshold), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js`, `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
@@ -238,6 +238,21 @@ if you need help.
 - ComfyUI analysis uses the `WD14Tagger|pysssss` node. The extension fetches
   the page image, uploads it to `/upload/image`, submits a workflow to `/prompt`,
   checks `/history` and `/queue`, and reads the resulting tags.
+- Getting the page image: `page.js` `getTargetImageSource()` returns the
+  image URL resolved against the page (`src`, else `currentSrc`, else the
+  source link or field) and the `<img>` showing it. The background script
+  (`background/comfyui.js`) fetches the URL first: it has host access, keeps
+  the original file, and rejects non-images (e.g. an HTML login page) and
+  files over `MAX_ANALYSIS_IMAGE_BYTES`. When that fails (HTTP error, network
+  error, `blob:` URL) its response has `imageFetchFailed`, and
+  `content/ai-analysis.js` asks `content/image-capture.js` for the image from
+  the page: a content-script `fetch()` (same-origin requests carry the page's
+  cookies), then a PNG copy of the loaded `<img>` through a canvas (scaled to
+  at most 2048 px; a cross-origin image without CORS taints the canvas and is
+  reported as such). The result goes back as a base64 data URL
+  (`imageData`). Each failed step is logged with the URL, the context
+  (background or content script), and the reason, and the final error names
+  all of them. `blob:` URLs skip the background fetch.
 - The ComfyUI address is `COMFYUI_BASE_URL` (`http://127.0.0.1:8188`) in
   `scripts/shared/constants.js`. Changing its host or port requires matching
   changes to `host_permissions` in `manifest.json`.
@@ -263,10 +278,20 @@ if you need help.
   auto-repeat (`event.repeat`): opening Focus Mode moves focus into the
   overlay, so the `keyup` of the same press arrives there and must not toggle
   again.
-- **Site profiles** (`content/site-profiles.js`). "Add profile for this site"
-  creates a profile keyed by `location.host` (port included) whose pattern
-  matches every page of that origin, starting from the `.*` selectors, and
-  puts it first so it wins on later loads. The active profile is kept while
+- **Site profiles** (`content/site-profiles.js`, matching in
+  `shared/site-configs.js`). Profiles are checked in their saved order and the
+  first matching pattern wins; `.*` is only the fallback and is always listed
+  last (`orderSiteConfigs`). A profile with an invalid pattern never matches
+  (`profileMatchesUrl`) instead of stopping detection, and backups with
+  invalid patterns are rejected. "Add profile for this site" creates a profile
+  keyed by `location.host` (port included) whose pattern matches every page of
+  exactly that host and port, starting from the selectors, XPath mode, and
+  separator of the profile used on the page so far. `placeSiteProfile` puts it
+  directly before the first other profile that matches the page (or before
+  `.*` when none does), so it wins on this site on later loads while more
+  specific profiles listed earlier (another path or port of the same host)
+  keep their priority. The button is disabled once this site's own profile is
+  active and on pages without a host (file:, data:). The active profile is kept while
   it still matches the URL (`resolveActiveSiteKey`), so storage echoes and the
   1.5 s page watcher cannot switch away from a profile the user just added.
   `saveActiveProfileFields()` saves picks and the tag separator; on the `.*`
@@ -497,6 +522,13 @@ if you need help.
   - A `<style>` element must already contain its CSS when it is inserted
     (`style-src-elem`); `ui/theme.js` creates a new, filled element for each
     theme change.
+- `content_security_policy.extension_pages` is set to
+  `script-src 'self'; object-src 'self'` (Chrome's MV3 default). Firefox's own
+  MV3 default adds `upgrade-insecure-requests`, which turned the background
+  script's `fetch()` of `http://` page images into `https://` requests; on
+  hosts without HTTPS they failed with "NetworkError when attempting to fetch
+  resource". (Loopback addresses such as the ComfyUI server were never
+  upgraded.)
 - For a missing packaged file, Chrome rejects `fetch()`, while Firefox
   resolves it and rejects while the body is read (`AbortError`). Handle both
   when fetching optional files.
@@ -538,9 +570,11 @@ They cover loading, the strict-CSP page, the tagger, Focus Mode, the Assets
 tab (against a local mock File Hub), the pack switcher (real mouse and wheel
 input, search, native dropdown scrolling, wheel ghost scroll and its setting,
 uninstall and undo), the background script, the popup, and
-the editor. Then load the repository root in each target
-browser for the manual checks listed in that README. Full AI analysis testing
-requires a running ComfyUI instance with the WD14 node installed.
+the editor, and AI analysis against a local mock ComfyUI (including images
+that need the page fallback and an `http://` image on a non-loopback host).
+Then load the repository root in each target browser for the manual checks
+listed in that README. Analysis with a real WD14 model still requires a
+running ComfyUI instance with the WD14 node installed.
 
 ## Documentation maintenance
 
