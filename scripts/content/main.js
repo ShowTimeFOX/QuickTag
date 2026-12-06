@@ -25,6 +25,8 @@ import { initPalettePanel, renderPalettePanel } from "./ui/palette-panel.js";
 import { initPackBrowser } from "./ui/pack-browser.js";
 import { initPackGhostScroll } from "./ui/pack-ghost-scroll.js";
 import { initAiSettings } from "./ui/ai-settings.js";
+import { initVideoSettings } from "./ui/video-settings.js";
+import { initVideoAnalysis } from "./video-analysis.js";
 import { initQuickActions } from "./ui/quick-actions.js";
 import { initSettingsPanel, renderActiveSiteBadge } from "./ui/settings-panel.js";
 import { initAssetsPanel } from "./ui/assets-panel.js";
@@ -77,6 +79,8 @@ async function main() {
   initPackBrowser();
   await initPackGhostScroll();
   await initAiSettings();
+  initVideoAnalysis();
+  await initVideoSettings();
   initQuickActions();
   initSettingsPanel();
   initAssetsPanel();

@@ -23,6 +23,8 @@ export const STORAGE_KEYS = Object.freeze({
   windowSize: "lazymod_win_size",
   windowPosition: "lazymod_win_pos",
   aiThreshold: "lazymod_ai_threshold",
+  // Seconds between video frames sampled for AI analysis (a profile can override it).
+  videoSampleInterval: "lazymod_video_sample_interval",
   // Focus Mode: shortcuts + capture priority, layout JSON, and view preferences.
   focusSettings: "lazymod_focus_settings",
   focusLayout: "lazymod_focus_layout",
@@ -94,7 +96,7 @@ export const FOCUS_IMAGE_ZOOMS = Object.freeze(["fit", "actual"]);
 export const FOCUS_SCALE_RANGE = Object.freeze({ min: 0.75, max: 1.5 });
 
 export const FALLBACK_SITE_KEY = ".*";
-export const SITE_SELECTOR_KEYS = Object.freeze(["tagInputSelector", "imgSelector", "linkSelector"]);
+export const SITE_SELECTOR_KEYS = Object.freeze(["tagInputSelector", "imgSelector", "linkSelector", "videoSelector"]);
 
 const DEFAULT_SITE_CONFIGS = Object.freeze({
   [FALLBACK_SITE_KEY]: Object.freeze({
@@ -102,6 +104,7 @@ const DEFAULT_SITE_CONFIGS = Object.freeze({
     tagInputSelector: "#tags, #post_tag_string, textarea[name='tags'], input[name='tags']",
     imgSelector: "#image, .main-image, img:not([src^='data:image/svg'])",
     linkSelector: "a.image-link, input[name='source'], input[name='file_url']",
+    videoSelector: "video",
     isXPath: false,
   }),
 });
@@ -151,6 +154,9 @@ export const COMFYUI_BASE_URL = "http://127.0.0.1:8188";
 export const WD14_NODE_TYPE = "WD14Tagger|pysssss";
 // Largest image sent to ComfyUI, fetched or captured from the page.
 export const MAX_ANALYSIS_IMAGE_BYTES = 32 * 1024 * 1024;
+// Video frame sampling for AI analysis (seconds; whole numbers). `maxFrames`
+// caps one automatic run: longer videos are sampled at a wider interval.
+export const VIDEO_SAMPLING = Object.freeze({ defaultInterval: 10, minInterval: 1, maxInterval: 3600, maxFrames: 40 });
 
 // File Hub (Assets tab). The background script fetches the catalogue and
 // package files (the download endpoints send no CORS headers); the

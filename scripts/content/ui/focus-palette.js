@@ -10,15 +10,15 @@ import { state } from "../state.js";
 import { emit, on, EVENTS } from "../events.js";
 import { getActivePack, searchActivePack, selectCategory, selectGroup, selectPack } from "../palettes.js";
 import { getTagState, toggleAllTags, togglePaletteTag } from "../focus-tags.js";
-import { getAnalysisPhase, getAnalysisStatus, getSuggestedEntries, getSuggestedTags, startAnalysis } from "../ai-analysis.js";
-import { el, button } from "./dom.js";
+import { canStopAnalysis, getAnalysisKind, getAnalysisPhase, getAnalysisStatus, getSuggestedEntries, getSuggestedTags, getSuggestionDetail } from "../ai-analysis.js";
+import { toggleMediaAnalysis } from "../media-analysis.js";
+import { el, button, ICONS } from "./dom.js";
 import { createEmptyMessage, createTagChip } from "./chips.js";
 import { attachScrollArrows, enableWheelScrolling } from "./scroll-arrows.js";
 import { attachGhostScroll } from "./pack-ghost-scroll.js";
 
 const STATE_ICONS = { active: "−", muted: "+", none: "+" };
 const STATE_TITLES = { active: "Active: click to remove", muted: "Muted in the tag list: click to switch on", none: "Click to add" };
-const AI_ICON = "M7 2.5 8.2 5.8 11.5 7 8.2 8.2 7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12 10l.6 1.4 1.4.6-1.4.6L12 14l-.6-1.4-1.4-.6 1.4-.6z";
 const AI_CATEGORY_LABEL = "Suggestions";
 
 function applyChipState(chip) {
@@ -43,7 +43,7 @@ export function createFocusPalettePanel(api) {
   const view = { aiActive: false };
 
   const packSelect = el("select", { className: "lazymod-input lm-focus-pack", attrs: { "aria-label": "Tag pack" } });
-  const aiButton = button("AI", { iconPath: AI_ICON, className: "lazymod-btn lm-focus-ai-button", title: "AI suggestions: analyze the page image with ComfyUI (WD14)" });
+  const aiButton = button("AI", { iconPath: ICONS.ai, className: "lazymod-btn lm-focus-ai-button", title: "AI suggestions: analyze the page image or video with ComfyUI (WD14)" });
   const groupTabs = el("div", { className: "lazymod-tabs lazymod-palette-scroller lm-focus-groups", attrs: { role: "tablist", "aria-label": "Folder groups" } });
   const categoryTabs = el("div", { className: "lazymod-subtabs lm-focus-categories", attrs: { role: "tablist", "aria-label": "Categories" } });
   const flatInput = el("input", { attrs: { type: "checkbox" } });
@@ -87,11 +87,13 @@ export function createFocusPalettePanel(api) {
 
   function renderAiButton() {
     const busy = getAnalysisPhase() === "busy";
-    aiButton.disabled = busy;
+    const stoppable = canStopAnalysis();
+    aiButton.disabled = busy && !stoppable;
     aiButton.classList.toggle("is-busy", busy);
     if (busy) aiButton.setAttribute("aria-busy", "true");
     else aiButton.removeAttribute("aria-busy");
-    aiButton.lastElementChild.textContent = busy ? "AI…" : "AI";
+    aiButton.lastElementChild.textContent = stoppable ? "Stop" : busy ? "AI…" : "AI";
+    aiButton.title = stoppable ? "Stop the video analysis (frames analyzed so far are kept)" : "AI suggestions: analyze the page image or video with ComfyUI (WD14)";
   }
 
   function renderPacks() {
@@ -162,7 +164,9 @@ export function createFocusPalettePanel(api) {
     if (phase === "error") return [el("p", { className: "lm-focus-ai-message", dataset: { state: "error" }, text: message })];
     const entries = getSuggestedEntries();
     if (!entries.length) return [el("p", { className: "lm-focus-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the threshold." })];
-    return [el("div", { className: "lazymod-chips lm-focus-chips" }, entries.map(([tag, score]) => chip(tag, "AI suggestion", score)))];
+    // Video: a note on how many frames the tags come from; each chip says how often.
+    const note = getAnalysisKind() === "video" && message ? el("p", { className: "lm-focus-ai-message", dataset: { state: "note" }, text: message }) : null;
+    return [note, el("div", { className: "lazymod-chips lm-focus-chips" }, entries.map(([tag, score]) => chip(tag, getSuggestionDetail(tag) || "AI suggestion", score)))].filter(Boolean);
   }
 
   function category(name, tags) {
@@ -239,8 +243,12 @@ export function createFocusPalettePanel(api) {
     render();
   });
   aiButton.addEventListener("click", () => {
+    if (canStopAnalysis()) {
+      toggleMediaAnalysis();
+      return;
+    }
     view.aiActive = true;
-    startAnalysis();
+    toggleMediaAnalysis();
     render();
   });
   flatInput.addEventListener("change", () => {
@@ -259,7 +267,11 @@ export function createFocusPalettePanel(api) {
     element.querySelectorAll(".lazymod-chip").forEach(applyChipState);
     renderAllToggle(getActivePack());
   });
-  on(EVENTS.aiSuggestionsChanged, () => {
+  // A run started anywhere (e.g. Focus Mode's video view) shows the AI group.
+  let lastPhase = getAnalysisPhase();
+  on(EVENTS.aiSuggestionsChanged, ({ phase }) => {
+    if (phase === "busy" && lastPhase !== "busy") view.aiActive = true;
+    lastPhase = phase;
     if (state.focusModeActive) render();
   });
   on(EVENTS.blacklistChanged, () => {

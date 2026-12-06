@@ -20,7 +20,10 @@ async function comfyRequest(path, options = {}) {
   try {
     response = await fetch(`${COMFYUI_BASE_URL}${path}`, options);
   } catch (error) {
-    throw new Error(`Could not connect to ComfyUI at ${COMFYUI_BASE_URL}. Check that ComfyUI is running. (${error.message})`);
+    const unavailable = new Error(`Could not connect to ComfyUI at ${COMFYUI_BASE_URL}. Check that ComfyUI is running. (${error.message})`);
+    // Every further request would fail too (a video run stops at once).
+    unavailable.comfyUnavailable = true;
+    throw unavailable;
   }
   if (!response.ok) {
     const details = (await response.text()).slice(0, 240);

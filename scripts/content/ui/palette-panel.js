@@ -1,8 +1,9 @@
 // Palette view: group/category tabs (or Flat view with category labels), tag
 // chips, fuzzy search, type-to-search when focus is outside an editable field,
-// and the AI group: the AI button analyzes the page image, and its suggested
-// tags appear as an extra group at the start of the group tabs (never saved
-// into the pack). The analysis lives in ../ai-analysis.js.
+// and the AI group: the AI button analyzes the page image or video (a video
+// run can be stopped with the same button), and its suggested tags appear as
+// an extra group at the start of the group tabs (never saved into the pack).
+// The analysis lives in ../ai-analysis.js and ../media-analysis.js.
 import { LOG_PREFIX, STORAGE_KEYS, MESSAGE_ACTIONS } from "../../shared/constants.js";
 import { formatTag } from "../../shared/tags.js";
 import { onLocalStorageChange } from "../../shared/storage.js";
@@ -10,7 +11,8 @@ import { decodePaletteData } from "../../shared/palette.js";
 import { state } from "../state.js";
 import { emit, on, EVENTS } from "../events.js";
 import { addTagToMain, getMainTags, isEditableTarget, setMainTags } from "../page.js";
-import { getAnalysisPhase, getAnalysisStatus, getSuggestedEntries, getSuggestedTags, startAnalysis } from "../ai-analysis.js";
+import { canStopAnalysis, getAnalysisKind, getAnalysisPhase, getAnalysisStatus, getSuggestedEntries, getSuggestedTags, getSuggestionDetail } from "../ai-analysis.js";
+import { toggleMediaAnalysis } from "../media-analysis.js";
 import { requestExtensionPage } from "../messaging.js";
 import {
   exportActivePack,
@@ -60,16 +62,21 @@ function hasAiGroup() {
   return getAnalysisPhase() !== "idle";
 }
 
-/** The AI button shows the analysis state (spinner and "AI…" while running). */
+/** The AI button shows the analysis state (spinner and "AI…" while running; "Stop" during a video run). */
 function renderAiButton() {
   const button = $("#lm-fetch-ai");
   const busy = getAnalysisPhase() === "busy";
-  button.disabled = busy;
+  const stoppable = canStopAnalysis();
+  button.disabled = busy && !stoppable;
   button.classList.toggle("is-busy", busy);
   if (busy) button.setAttribute("aria-busy", "true");
   else button.removeAttribute("aria-busy");
-  button.querySelector("span").textContent = busy ? "AI…" : "AI";
-  button.title = busy ? "Analyzing the page image…" : "AI suggestions: analyze the page image with ComfyUI (WD14)";
+  button.querySelector("span").textContent = stoppable ? "Stop" : busy ? "AI…" : "AI";
+  button.title = stoppable
+    ? "Stop the video analysis (frames analyzed so far are kept)"
+    : busy
+      ? "Analyzing the page image…"
+      : "AI suggestions: analyze the page image or video with ComfyUI (WD14)";
 }
 
 /** Chips (or a loading / empty / error message) for the AI group. */
@@ -89,7 +96,11 @@ function appendAiContent(container, mainTags) {
     container.appendChild(el("div", { className: "lazymod-empty lazymod-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the threshold." }));
     return;
   }
-  entries.forEach(([tag, score]) => container.appendChild(createTagChip(tag, { isActive: mainTags.includes(tag), score, title: "AI suggestion" })));
+  // Video: how many frames the tags come from.
+  if (getAnalysisKind() === "video" && message) container.appendChild(el("div", { className: "lazymod-ai-note", text: message }));
+  entries.forEach(([tag, score]) =>
+    container.appendChild(createTagChip(tag, { isActive: mainTags.includes(tag), score, title: getSuggestionDetail(tag) || "AI suggestion" })),
+  );
 }
 
 // --- Rendering ---
@@ -410,15 +421,25 @@ export function initPalettePanel() {
   $("#lm-add-all-palette").onclick = handleToggleVisibleTags;
   // AI: analyze the page image and show the AI group.
   $("#lm-fetch-ai").onclick = () => {
+    if (canStopAnalysis()) {
+      toggleMediaAnalysis();
+      return;
+    }
     view.aiActive = true;
     // Show the AI group, not search results.
     resetTypeBuffer();
     view.searchQuery = "";
     $("#lm-palette-search").value = "";
-    startAnalysis();
+    toggleMediaAnalysis();
     renderPaletteView();
   };
-  on(EVENTS.aiSuggestionsChanged, () => renderPaletteView());
+  // A run started anywhere (e.g. Focus Mode's video view) shows the AI group.
+  let lastPhase = getAnalysisPhase();
+  on(EVENTS.aiSuggestionsChanged, ({ phase }) => {
+    if (phase === "busy" && lastPhase !== "busy") view.aiActive = true;
+    lastPhase = phase;
+    renderPaletteView();
+  });
   on(EVENTS.blacklistChanged, () => {
     if (view.aiActive) renderUserChips();
   });

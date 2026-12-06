@@ -1,9 +1,12 @@
 // Site profiles: URL patterns mapped to page selectors.
-import { FALLBACK_SITE_KEY, SITE_SELECTOR_KEYS } from "./constants.js";
+import { FALLBACK_SITE_KEY, SITE_SELECTOR_KEYS, VIDEO_SAMPLING, createDefaultSiteConfigs } from "./constants.js";
 import { isRecord, orderedObject } from "./validation.js";
 import { MAX_TAG_SEPARATOR_LENGTH } from "./tags.js";
+import { isValidSampleInterval } from "./video-sampling.js";
 
 const isValidSeparator = (value) => value === undefined || (typeof value === "string" && value.length <= MAX_TAG_SEPARATOR_LENGTH);
+// Optional per-profile override of the global video sampling interval.
+const isValidProfileInterval = (value) => value === undefined || isValidSampleInterval(value);
 
 /** True if `pattern` compiles as a case-insensitive regular expression. */
 export function isValidUrlPattern(pattern) {
@@ -75,7 +78,8 @@ export function isValidSiteConfigs(configs) {
         ["urlPattern", ...SITE_SELECTOR_KEYS].every((key) => config[key] === undefined || typeof config[key] === "string") &&
         (config.urlPattern === undefined || isValidUrlPattern(config.urlPattern)) &&
         (config.isXPath === undefined || typeof config.isXPath === "boolean") &&
-        isValidSeparator(config.tagSeparator),
+        isValidSeparator(config.tagSeparator) &&
+        isValidProfileInterval(config.videoSampleInterval),
     )
   );
 }
@@ -118,6 +122,9 @@ export function normalizeSiteConfigs(rawConfigs) {
     if (!isValidSeparator(config.tagSeparator)) {
       throw new Error(`Profile "${profileKey}" tagSeparator must be text of up to ${MAX_TAG_SEPARATOR_LENGTH} characters.`);
     }
+    if (!isValidProfileInterval(config.videoSampleInterval)) {
+      throw new Error(`Profile "${profileKey}" videoSampleInterval must be a whole number of seconds from ${VIDEO_SAMPLING.minInterval} to ${VIDEO_SAMPLING.maxInterval}.`);
+    }
 
     normalized[profileKey] = {
       ...config,
@@ -127,6 +134,12 @@ export function normalizeSiteConfigs(rawConfigs) {
       linkSelector: config.linkSelector || "",
       isXPath: Boolean(config.isXPath),
     };
+    // The video selector is optional: like the other selectors, an empty one
+    // uses the ".*" selector, and "" on ".*" turns video detection off. A ".*"
+    // fallback saved before the field existed gets the default one.
+    if (profileKey === FALLBACK_SITE_KEY && config.videoSelector === undefined) {
+      normalized[profileKey].videoSelector = createDefaultSiteConfigs()[FALLBACK_SITE_KEY].videoSelector;
+    }
   });
   return normalized;
 }

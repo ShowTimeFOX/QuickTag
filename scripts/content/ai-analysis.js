@@ -2,8 +2,9 @@
 // palette: sends the page image to ComfyUI (via the background script) and
 // keeps the suggested tags, minus the AI blacklist. When the background script
 // cannot fetch the image, it is taken from the page (`image-capture.js`) and
-// sent as data. No rendering; every change emits `aiSuggestionsChanged`, so
-// both views stay in sync.
+// sent as data. Video analysis (video-analysis.js) reports through the same
+// state with `beginAnalysisRun`. No rendering; every change emits
+// `aiSuggestionsChanged`, so both views stay in sync.
 import { MESSAGE_ACTIONS } from "../shared/constants.js";
 import { formatTag } from "../shared/tags.js";
 import { state } from "./state.js";
@@ -17,6 +18,12 @@ const analysis = {
    * `{ tag: score }` is also supported and filtered locally by threshold.
    */
   rawTags: {},
+  /** "image" or "video": what the current or last run analyzed. */
+  kind: "image",
+  /** Tag → short explanation shown on its chip (video: "In 2 of 3 frames"). */
+  details: new Map(),
+  /** Stops the running analysis (video runs); null when it cannot be stopped. */
+  stopRun: null,
   activeId: null,
   /** "idle" (never run), "busy", "done", or "error". */
   phase: "idle",
@@ -40,6 +47,24 @@ export function getAnalysisPhase() {
 
 export function getAnalysisStatus() {
   return { ...analysis.status };
+}
+
+export function getAnalysisKind() {
+  return analysis.kind;
+}
+
+/** True while a run that can be stopped (video) is in progress. */
+export function canStopAnalysis() {
+  return analysis.phase === "busy" && Boolean(analysis.stopRun);
+}
+
+export function stopAnalysis() {
+  analysis.stopRun?.();
+}
+
+/** The explanation for a suggested tag ("In 2 of 3 frames"), or "". */
+export function getSuggestionDetail(tag) {
+  return analysis.details.get(tag) || "";
 }
 
 export function isScoreList() {
@@ -79,8 +104,12 @@ export function getSuggestedTags() {
   return [...new Set(getSuggestedEntries().map(([tag]) => tag).filter(Boolean))];
 }
 
-/** Sends an analyze request; resolves to the response, or `{ runtimeError }` if it was not delivered. */
-function requestAnalysis(payload) {
+/**
+ * Sends one analyze request to the background script (`imgUrl` or
+ * `imageData`, `analysisId`, `threshold`); resolves to the response, or
+ * `{ runtimeError }` if it was not delivered.
+ */
+export function requestComfyAnalysis(payload) {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.analyzeImage, ...payload }, (response) => {
       const runtimeError = chrome.runtime.lastError;
@@ -89,46 +118,86 @@ function requestAnalysis(payload) {
   });
 }
 
+const newRunId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+/**
+ * Starts an analysis run and makes it the current one (a newer run makes an
+ * older one stale: its results are ignored). `onStop`, if given, lets the AI
+ * button stop the run. Returns a handle for reporting:
+ * `{ id, threshold, isCurrent(), progress(message), finish({ tags, details, message }), fail(message) }`.
+ */
+export function beginAnalysisRun({ kind, message, onStop = null }) {
+  const id = newRunId();
+  const threshold = analysis.threshold;
+  Object.assign(analysis, { activeId: id, kind, rawTags: [], details: new Map(), phase: "busy", stopRun: onStop });
+  setStatus(message, "working");
+  const isCurrent = () => analysis.activeId === id;
+  const end = () => Object.assign(analysis, { activeId: null, stopRun: null });
+  return {
+    id,
+    threshold,
+    isCurrent,
+    progress: (text) => {
+      if (isCurrent()) setStatus(text, "working");
+    },
+    finish: ({ tags, details = new Map(), message: doneMessage }) => {
+      if (!isCurrent()) return;
+      end();
+      Object.assign(analysis, { rawTags: tags, details, lastThreshold: threshold, phase: "done" });
+      setStatus(doneMessage, "success");
+    },
+    fail: (text) => {
+      if (!isCurrent()) return;
+      end();
+      analysis.phase = "error";
+      setStatus(text, "error");
+    },
+  };
+}
+
+/**
+ * Replaces the shown suggestions of a finished video run without a new
+ * request (frames removed or re-analyzed in Focus Mode). Ignored while a run
+ * is in progress or when the last run was an image.
+ */
+export function replaceVideoSuggestions({ tags, details, message }) {
+  if (analysis.phase === "busy" || analysis.kind !== "video") return;
+  Object.assign(analysis, { rawTags: tags, details, phase: "done" });
+  setStatus(message, "success");
+}
+
 /**
  * The background script fetches the image by URL (it has host access and
  * keeps the original file). If that fails, or the URL is a page-only blob:
  * address, the image is taken from the page and sent as data. Resolves to
  * the final response, or null when a newer analysis replaced this one.
  */
-async function runAnalysis(analysisId, source, threshold) {
-  const isCurrent = () => analysis.activeId === analysisId;
+async function runImageAnalysis(run, source) {
   let backgroundFailure = "";
   if (!source.url.startsWith("blob:")) {
-    const response = await requestAnalysis({ analysisId, imgUrl: source.url, threshold });
+    const response = await requestComfyAnalysis({ analysisId: run.id, imgUrl: source.url, threshold: run.threshold });
     if (!response?.imageFetchFailed) return response;
     backgroundFailure = response.error;
   }
-  if (!isCurrent()) return null;
-  setStatus("Getting the image from the page...", "working");
+  if (!run.isCurrent()) return null;
+  run.progress("Getting the image from the page...");
   let imageData;
   try {
     imageData = await captureImageFromPage(source);
   } catch (error) {
     return { success: false, error: `Could not get the image for analysis. ${backgroundFailure ? `${backgroundFailure} ` : ""}From the page: ${error.message}.` };
   }
-  if (!isCurrent()) return null;
-  return requestAnalysis({ analysisId, imageData, threshold });
+  if (!run.isCurrent()) return null;
+  return requestComfyAnalysis({ analysisId: run.id, imageData, threshold: run.threshold });
 }
 
-function finishAnalysis(analysisId, threshold, response) {
-  if (analysisId !== analysis.activeId) return;
-  analysis.activeId = null;
+function finishImageRun(run, response) {
   if (response?.runtimeError) {
-    analysis.phase = "error";
-    setStatus(`Could not start analysis: ${response.runtimeError}`, "error");
+    run.fail(`Could not start analysis: ${response.runtimeError}`);
   } else if (response?.success && Array.isArray(response.data)) {
-    analysis.rawTags = response.data;
-    analysis.lastThreshold = threshold;
-    analysis.phase = "done";
-    setStatus(`Fetched ${response.data.length} tags using threshold ${threshold.toFixed(2)}.`, "success");
+    run.finish({ tags: response.data, message: `Fetched ${response.data.length} tags using threshold ${run.threshold.toFixed(2)}.` });
   } else {
-    analysis.phase = "error";
-    setStatus(`Analysis failed: ${response?.error || "ComfyUI returned an invalid response."}`, "error");
+    run.fail(`Analysis failed: ${response?.error || "ComfyUI returned an invalid response."}`);
   }
 }
 
@@ -136,20 +205,14 @@ function finishAnalysis(analysisId, threshold, response) {
 export function startAnalysis() {
   const source = getTargetImageSource();
   if (!source) {
-    setStatus("No image found on this page.", "error");
+    setStatus("No image or video found on this page. Set the image or video selector with Pick element in Settings.", "error");
     return;
   }
-  const analysisId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const requestedThreshold = analysis.threshold;
-  analysis.activeId = analysisId;
-  analysis.rawTags = [];
-  analysis.phase = "busy";
-  setStatus("Connecting to ComfyUI...", "working");
-
-  runAnalysis(analysisId, source, requestedThreshold)
+  const run = beginAnalysisRun({ kind: "image", message: "Connecting to ComfyUI..." });
+  runImageAnalysis(run, source)
     .catch((error) => ({ success: false, error: error.message }))
     .then((response) => {
-      if (response !== null) finishAnalysis(analysisId, requestedThreshold, response);
+      if (response !== null) finishImageRun(run, response);
     });
 }
 

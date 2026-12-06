@@ -54,7 +54,9 @@ export function handleMessage(request, sender, sendResponse) {
     const reportProgress = (message) => sendAnalysisProgress(tabId, request.analysisId, message);
     analyzeImageWithWd14({ imgUrl: request.imgUrl, imageData: request.imageData }, request.threshold, reportProgress)
       .then((data) => sendResponse({ success: true, data }))
-      .catch((error) => sendResponse({ success: false, error: error.message, imageFetchFailed: error.imageFetchFailed === true }));
+      .catch((error) =>
+        sendResponse({ success: false, error: error.message, imageFetchFailed: error.imageFetchFailed === true, comfyUnavailable: error.comfyUnavailable === true }),
+      );
     return true;
   }
 

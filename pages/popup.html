@@ -230,6 +230,13 @@
             <button type="button" class="lazymod-btn" data-pick-type="linkSelector">Pick element</button>
           </div>
           <div class="lazymod-settings-field">
+            <div>
+              <strong>Video</strong>
+              <code id="lm-settings-video-selector"></code>
+            </div>
+            <button type="button" class="lazymod-btn" data-pick-type="videoSelector">Pick element</button>
+          </div>
+          <div class="lazymod-settings-field">
             <label for="lm-tag-separator">
               <strong>Tag separator</strong>
               <span class="lazymod-settings-subtle">Joins and splits tags in this site's tag field. Empty means a space.</span>
@@ -287,6 +294,29 @@
               aria-label="AI suggestion threshold"
             />
           </label>
+        </div>
+        <div class="lazymod-settings-control">
+          <div>
+            <strong>Video frame sampling</strong>
+            <p id="lm-video-interval-hint">AI analyzes one frame every interval along the video.</p>
+          </div>
+          <div class="lazymod-video-interval-control">
+            <input
+              type="number"
+              class="lazymod-input lazymod-video-interval-input"
+              id="lm-video-interval"
+              min="1"
+              max="3600"
+              step="1"
+              value="10"
+              inputmode="numeric"
+              aria-label="Video sampling interval"
+            />
+            <select class="lazymod-input lazymod-video-interval-unit" id="lm-video-interval-unit" aria-label="Video sampling interval unit">
+              <option value="1" selected>s</option>
+              <option value="60">min</option>
+            </select>
+          </div>
         </div>
         <div class="lazymod-settings-control lazymod-settings-control-separated">
           <div class="lazymod-blacklist-summary">

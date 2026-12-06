@@ -920,6 +920,14 @@
   color: #f08b93;
 }
 
+/* Video results: how many frames the AI tags come from. */
+.lazymod-ai-note {
+  flex: 1 0 100%;
+  color: var(--lm-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 /* The AI group tab: accent, with a pulsing dot while analyzing. */
 .lazymod-ai-tab {
   font-weight: 650;
@@ -1418,6 +1426,26 @@
 .lazymod-threshold-input:focus {
   border-color: #79adff;
   box-shadow: 0 0 0 3px rgba(83, 143, 232, 0.18);
+}
+
+/* Settings › AI suggestions › Video frame sampling: number + unit. */
+.lazymod-video-interval-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.lazymod-video-interval-input {
+  width: 72px;
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lazymod-video-interval-unit {
+  width: auto;
+  min-height: 34px;
 }
 
 #lm-view-main .lazymod-section-heading {

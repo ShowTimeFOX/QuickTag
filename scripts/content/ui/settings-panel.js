@@ -1,6 +1,6 @@
 // Settings view: active site profile summary, AI blacklist summary, editor
 // shortcuts, and configuration backup / restore.
-import { LOG_PREFIX, MESSAGE_ACTIONS } from "../../shared/constants.js";
+import { FALLBACK_SITE_KEY, LOG_PREFIX, MESSAGE_ACTIONS, createDefaultSiteConfigs } from "../../shared/constants.js";
 import { state } from "../state.js";
 import { on, EVENTS } from "../events.js";
 import { requestExtensionPage } from "../messaging.js";
@@ -11,6 +11,8 @@ import { $, shell } from "./shell.js";
 import { setConfigStatus } from "./status.js";
 
 const BLACKLIST_PREVIEW_COUNT = 6;
+// A ".*" profile saved before the video selector existed uses the default one.
+const DEFAULT_VIDEO_SELECTOR = createDefaultSiteConfigs()[FALLBACK_SITE_KEY].videoSelector;
 const RELOAD_DELAY_MS = 600;
 
 export function renderActiveSiteBadge() {
@@ -30,6 +32,7 @@ export function renderSettingsUI() {
     ["#lm-settings-tag-selector", config.tagInputSelector],
     ["#lm-settings-img-selector", config.imgSelector],
     ["#lm-settings-link-selector", config.linkSelector],
+    ["#lm-settings-video-selector", config.videoSelector ?? (state.activeSiteKey === FALLBACK_SITE_KEY ? DEFAULT_VIDEO_SELECTOR : "")],
   ].forEach(([selector, value]) => {
     const field = $(selector);
     field.textContent = value || "Not configured";

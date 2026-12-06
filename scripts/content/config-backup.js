@@ -19,6 +19,7 @@ import { isValidPalettePack, isValidPaletteGroups } from "../shared/palette.js";
 import { isValidSiteConfigs } from "../shared/site-configs.js";
 import { downloadJsonFile } from "./page.js";
 import { isValidHubInstallRecord } from "../shared/file-hub.js";
+import { isValidSampleInterval } from "../shared/video-sampling.js";
 
 function isInRange(value, { min, max }) {
   const number = Number(value);
@@ -57,6 +58,7 @@ const VALIDATION_RULES = [
   [LEGACY_STORAGE_KEYS.dockPosition, (value) => DOCK_EDGES.includes(value), "The docking position in this backup is invalid."],
   [STORAGE_KEYS.scale, (value) => isInRange(value, SCALE_RANGE), "The window scale in this backup is invalid."],
   [STORAGE_KEYS.aiThreshold, (value) => isInRange(value, AI_THRESHOLD_RANGE), "The AI threshold in this backup is invalid."],
+  [STORAGE_KEYS.videoSampleInterval, isValidSampleInterval, "The video sampling interval in this backup is invalid."],
   [STORAGE_KEYS.ghostShortcut, isValidShortcut, "The ghost mode shortcut in this backup is invalid."],
   [
     STORAGE_KEYS.focusSettings,
