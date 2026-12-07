@@ -57,6 +57,7 @@ scripts/
     ai-analysis.js      AI suggestion state/request; results are the "AI" palette group (tagger + Focus) — no DOM
     image-capture.js    page image for AI analysis when the background fetch fails (content fetch, then <img> canvas copy) — no UI
     media-analysis.js   AI button action: image or video analysis, start or stop
+    tag-actions.js      context menu tag actions on the page + blacklist/quick-add for the chip menu; emits tagActionDone — no DOM
     video-analysis.js   video frames model, automatic sampling runs, re-analysis, tag aggregation — no DOM UI
     video-frames.js     open a sampling source (hidden copy or page video), seek, capture frames to JPEG — no UI
     ui/                 Shadow-DOM interface components (shell, theme, tabs, palette-panel, ai-settings, ...)
@@ -68,17 +69,21 @@ scripts/
       pack-browser.js   pack switcher dropdown: search, uninstall with undo (native scrolling)
       pack-ghost-scroll.js  wheel ghost scroll reel (attachGhostScroll: tagger switcher + Focus pack select) + its Settings toggle
       visual-effects.js Reduce visual effects (class on the shadow host)
+      toast.js          page toast for quick tag actions (outside the window, above Focus Mode)
+      chip-menu.js      right-click menu on a tag chip (Blacklist tag, Add to my palette); sets state.chipMenuOpen so Focus Mode ignores its Escape
       ai-settings.js    AI threshold control (Settings)
       video-settings.js video sampling interval (Settings)
       focus-video.js    Focus Mode video and single-frame views, playback controls, frame strip (gets a `stage` from focus-image.js)
       zoom-view.js      pan/zoom (Fit, 1:1, wheel, drag) for one media element; Focus preview for image, video, and frames
   background.js         background entry (registers listeners synchronously)
-  background/           messages.js, updates.js, comfyui.js, file-hub.js (all File Hub network requests)
+  background/           messages.js, updates.js, comfyui.js, file-hub.js (all File Hub network requests),
+                        context-menus.js ("Add to my palette" / "Blacklist tag" on selected text; forwards to the tab)
   shared/               used by every context; NO window/document at module level (service worker imports it)
     constants.js        storage keys, message actions, defaults — single source of truth
     shortcuts.js        shortcut match/format (macOS Option fallback); focus-layout.js = layout JSON schema
     file-hub.js         File Hub catalogue/pack validation (unsafe keys, limits, sha256)
     video-sampling.js   sampling interval validation, frame times, frame tag aggregation (pure)
+    tag-actions.js      selection → tags, Inbox › Quick add, blacklist (pure); tag-action-storage.js saves them
   editor/               palette editor components
   docs/                 Docs page content (sections.js: plain data, user language) and render.js
   extension-popup.js, palette-editor.js, about-page.js, docs-page.js, permissions-page.js   page entry modules (<script type="module">)

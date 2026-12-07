@@ -20,6 +20,11 @@ source directory; `manifest.json` contains the shared browser configuration.
 - **AI image analysis:** Send an image to the local ComfyUI-WD14-Tagger
   integration. Review progress, filter suggestions by confidence threshold,
   and exclude selected tags. The confidence threshold is saved locally.
+- **Quick tag actions:** Select text on a page and right-click: **Add to my
+  palette** puts the tags into the active pack's Inbox › Quick add category,
+  **Blacklist tag** adds them to the AI blacklist. Right-click a tag chip for
+  QuickTag's menu with the same actions for that tag. A toast reports each
+  result.
 - **Video analysis:** A site profile can point at a video. AI analysis then
   samples one frame every N seconds (default 10 s, per-profile override),
   sends the frames to ComfyUI one at a time, and combines their tags. Focus
@@ -150,12 +155,12 @@ if you need help.
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
-| `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads). |
+| `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads), `context-menus.js` (the "Add to my palette" and "Blacklist tag" menu items on selected text). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
-| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI). |
-| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js`, `ai-settings.js` (AI threshold), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
+| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI), `tag-actions.js` (context menu tag actions on the page, and the blacklist and quick-add actions the chip menu calls; no DOM). |
+| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js` (tag chips; right-click opens the chip menu), `chip-menu.js` (QuickTag's right-click menu on a tag chip: Blacklist tag, Add to my palette), `toast.js` (page toast for quick tag actions), `ai-settings.js` (AI threshold), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
 | `scripts/docs-page.js` | Docs page module: sidebar, one section at a time, `#section` and `#section/question` addresses, previous/next links. |
@@ -198,7 +203,8 @@ if you need help.
   `content/state.js` and react to each other through `content/events.js`
   (`tagsChanged`, `extensionHidden`, `siteProfilesChanged`,
   `blacklistChanged`, `themeChanged`, `paletteChanged`, `focusModeChanged`,
-  `focusTagsChanged`, `aiSuggestionsChanged`, `videoFramesChanged`) instead of importing each other.
+  `focusTagsChanged`, `aiSuggestionsChanged`, `videoFramesChanged`,
+  `tagActionDone`) instead of importing each other.
 - Interface elements are built with `document.createElement`, `textContent`,
   and explicit attributes. The packaged `pages/popup.html` template is parsed
   with `DOMParser`; no dynamic data is inserted as HTML.
@@ -394,6 +400,38 @@ if you need help.
   shown frame returns to the video. Selected frames can be analyzed again
   (`analyzeFrames`) or removed (`removeFrames`, recombined without a
   request). Playback pauses and the mirror stops when Focus Mode closes.
+- **Quick tag actions.** `background/context-menus.js` creates two top-level
+  items for the `selection` context, **Add to my palette**
+  (`lazymod-quick-add`) and **Blacklist tag** (`lazymod-blacklist-tag`), on
+  install and on startup (`removeAll` first; menus persist differently per
+  browser). Browsers show several items of one extension under its name;
+  QuickTag adds no submenu of its own. A click is sent to the tab's top frame
+  (`MESSAGE_ACTIONS.tagAction`); `content/tag-actions.js` reads the page's own
+  selection when it equals `selectionText` (which has line breaks collapsed
+  in some browsers), splits it with `splitSelectionTags` (lines and commas,
+  then the site profile's separator), saves through
+  `shared/tag-action-storage.js`, and answers `{ handled: true }`. Without an
+  answer (no content script on that page), the background saves with the
+  default separator and logs the result. **Add to my palette** reads
+  `lazymod_global_palettes`, adds tags not yet anywhere in the active pack to
+  group `Inbox` › category `Quick add` (`QUICK_ADD_GROUP`,
+  `QUICK_ADD_CATEGORY`; the group is appended last when missing), and creates
+  a "My tags" pack when there is none. **Blacklist tag** appends to
+  `lazymod_global_ai_blacklist`. At most `MAX_ACTION_TAGS` (100) tags per
+  action. Open tabs update through their storage listeners (palettes, AI
+  suggestions via `blacklistChanged`). Right-click on a tag chip
+  (`ui/chips.js`) opens `ui/chip-menu.js`, QuickTag's own menu at the pointer
+  (the native menu is suppressed): **Blacklist tag** calls `blacklistTags`
+  (disabled as "Already blacklisted" for listed tags), and **Add to my
+  palette** calls `quickAddTags` (only for tags not in the active pack). It is
+  appended last in the shadow root (above Focus Mode), clamped to the
+  viewport, and closes on a choice, outside pointerdown or right-click,
+  Escape, scroll, wheel outside, resize, window blur, or `extensionHidden`.
+  While it is open `state.chipMenuOpen` is set, so Focus Mode's Escape
+  shortcut leaves Focus Mode open. Each result is emitted as
+  `tagActionDone` and shown by `ui/toast.js`, a fixed toast in the shadow root
+  outside the tagger window (moved last on every message, so it is above
+  Focus Mode); it is not visible while QuickTag is hidden on all pages.
 - **Palettes** in the tagger and Focus Mode share one structure: group tabs,
   category sub-tabs, or Flat view (category labels with all tags of the
   group; Focus Mode saves it as the `paletteFlat` pref), and **+ All** on the
@@ -658,7 +696,11 @@ and video analysis (a WebM generated in the browser: the picker and interval
 setting, automatic sampling, Stop, the Focus Mode video view (Play/Stop, frame
 steps, the Video / Frame switch, Fit / 1:1 / wheel zoom, capture, removal),
 CORS and non-CORS cross-origin videos, a live stream, and a MediaSource
-stream shown through the mirrored page player).
+stream shown through the mirrored page player), and quick tag actions
+(the context menu items exist; their messages add to Inbox › Quick add and
+the AI blacklist with duplicate and empty-selection results and a toast;
+the chip menu on AI chips in the tagger and Focus Mode: its items, focus,
+closing on Escape, outside click, and scroll, and both actions).
 Then load the repository root in each target browser for the manual checks
 listed in that README. Analysis with a real WD14 model still requires a
 running ComfyUI instance with the WD14 node installed.

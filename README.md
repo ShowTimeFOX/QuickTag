@@ -133,6 +133,34 @@ Limitations:
   add more with **Capture frame** in Focus Mode.
 - The run stops when ComfyUI is not reachable or two frames in a row fail.
 
+## Quick tag actions
+
+Select text on any page and right-click it:
+
+- **Add to my palette** adds the selected tags to the **Inbox › Quick add**
+  category of your active pack. The **Inbox** group is created at the end of
+  the pack the first time; tags that are already somewhere in the pack are
+  skipped. Move them to other categories later with **Edit** in the palette.
+- **Blacklist tag** adds the selected tags to the AI tag blacklist. AI stops
+  suggesting them at once, on every open tab.
+
+Lines and commas always separate tags; inside them, the site profile's tag
+separator applies, like in the tag field (with the default space, "blue eyes"
+is two tags; with `, ` it is `blue_eyes`). A message at the bottom of the page
+says what was added, what was already there, or that the selection had no
+tags. Up to 100 tags at once.
+
+Right-click a tag chip in the palette or in the AI suggestions (also in Focus
+Mode) to open QuickTag's menu for that tag: **Blacklist tag**, and **Add to my
+palette** when the tag is not in the active pack yet. Click outside the menu,
+press Escape, or scroll to close it without doing anything. Edit or undo blacklisting with **Edit list** under **Settings › AI
+suggestions › AI tag blacklist**.
+
+Browsers group several menu items of one extension under its name, so the two
+items may appear under **QuickTag LazyMod**. Pages that were open before
+QuickTag was installed or updated need a reload for the message on the page;
+the tags are saved either way.
+
 ## Switching, searching, and uninstalling tag packs
 
 Click the tag pack selector (it shows the selected pack) to open the pack

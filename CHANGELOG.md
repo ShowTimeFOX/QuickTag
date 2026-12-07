@@ -2,6 +2,23 @@
 
 ### Added
 
+- Browser context menu on selected text (new `contextMenus` permission):
+  **Add to my palette** adds the selected tags to the **Inbox › Quick add**
+  category of the active pack (the Inbox group is created last in the pack
+  when missing; a "My tags" pack is created when there is none), skipping
+  tags already in the pack. **Blacklist tag** adds them to the AI blacklist,
+  and open tabs drop them from the AI suggestions right away. Lines and
+  commas separate tags, and the site profile's tag separator applies within
+  them, like in the tag field. At most 100 tags per action. A toast on the
+  page reports what was added, what was already there, and empty selections.
+- Right-click a tag chip (palette or AI suggestions, in the tagger and in
+  Focus Mode) to open QuickTag's own menu at the pointer instead of the
+  browser's: **Blacklist tag** (shown as "Already blacklisted" when it is)
+  and, for tags not in the active pack, **Add to my palette**, with the same
+  toast. The menu closes on a choice, an outside click, Escape, scroll,
+  resize, or when the window loses focus; in Focus Mode, Escape closes only
+  the menu.
+
 - Video support for AI analysis. **Settings › Current page profile** has a
   **Video** element picker (`videoSelector` in the profile, `video` on `.*`;
   empty turns video detection off for that profile). The picker finds a video

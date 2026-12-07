@@ -163,6 +163,20 @@ export const DOCS_SECTIONS = [
           "\"Showing the page's player\" at the top of the panel: this video can't be copied into Focus Mode, so you see the page's own player, and the buttons control it.",
         ],
       },
+      { heading: "Add or blacklist tags from any page", since: "2.0.0" },
+      {
+        p: "Select tags on a page (for example in a site's tag list) and right-click the selection:",
+      },
+      {
+        list: [
+          "**Add to my palette** puts them into the **Inbox › Quick add** category of your current pack. The Inbox group appears at the end of the pack the first time. Tags already in the pack are skipped. Move them to other categories later with **Edit**.",
+          "**Blacklist tag** adds them to the AI tag blacklist, so AI stops suggesting them right away.",
+        ],
+      },
+      {
+        p: "Each line and each comma starts a new tag. Within them, the site's **Tag separator** applies, just like in the tag field. A message at the bottom of the page tells you what was added or already there.",
+      },
+      { p: "You can also right-click a tag in the palette or in the AI suggestions (also in Focus Mode). A small QuickTag menu opens with **Blacklist tag**, and **Add to my palette** when the tag is not in your pack yet. Click outside it, press Escape, or scroll to close it. Change the blacklist with **Edit list** under **Settings › AI suggestions › AI tag blacklist**." },
       { heading: "Set up AI on your computer" },
       {
         p: "AI suggestions run on your own computer with ComfyUI and the WD14 Tagger node, so your images aren't sent anywhere else. You only need this for AI; everything else works without it.",
