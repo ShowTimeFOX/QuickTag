@@ -94,7 +94,7 @@ function appendAiContent(container, mainTags) {
   }
   const entries = getSuggestedEntries();
   if (!entries.length) {
-    container.appendChild(el("div", { className: "lazymod-empty lazymod-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the threshold." }));
+    container.appendChild(el("div", { className: "lazymod-empty lazymod-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the thresholds." }));
     return;
   }
   // Video: how many frames the tags come from.

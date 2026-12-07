@@ -22,7 +22,10 @@ export const STORAGE_KEYS = Object.freeze({
   ghostShortcut: "lazymod_ghost_shortcut",
   windowSize: "lazymod_win_size",
   windowPosition: "lazymod_win_pos",
+  // The Default AI confidence threshold (groups without their own value use it).
   aiThreshold: "lazymod_ai_threshold",
+  // Thresholds per AI tag group: { general?, character? } (shared/ai-thresholds.js).
+  aiGroupThresholds: "lazymod_ai_group_thresholds",
   // Seconds between video frames sampled for AI analysis (a profile can override it).
   videoSampleInterval: "lazymod_video_sample_interval",
   // Focus Mode: shortcuts + capture priority, layout JSON, and view preferences.
@@ -149,7 +152,7 @@ export const DEFAULT_AI_BLACKLIST = Object.freeze([
 
 // Ranges mirror the min/max of the matching controls in pages/popup.html.
 export const SCALE_RANGE = Object.freeze({ min: 0.75, max: 1.3 });
-export const AI_THRESHOLD_RANGE = Object.freeze({ min: 0.1, max: 0.8 });
+export const AI_THRESHOLD_RANGE = Object.freeze({ min: 0.1, max: 0.95 });
 
 export const BACKUP_FORMAT = "quicktag-lazymod-backup";
 export const BACKUP_VERSION = 1;

@@ -150,7 +150,7 @@ async function analyzeFrame(frame, aiRun, signal) {
   changed();
   let response;
   try {
-    response = await untilAborted(requestComfyAnalysis({ analysisId: `${aiRun.id}-frame-${frame.id}`, imageData: frame.imageData, threshold: aiRun.threshold }), signal);
+    response = await untilAborted(requestComfyAnalysis({ analysisId: `${aiRun.id}-frame-${frame.id}`, imageData: frame.imageData, thresholds: aiRun.thresholds }), signal);
   } catch (error) {
     // Stopped before ComfyUI answered: the frame can be analyzed again later.
     frame.status = frame.tags.length ? "done" : "pending";

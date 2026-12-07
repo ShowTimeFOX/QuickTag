@@ -1357,10 +1357,84 @@
   min-height: 42px;
 }
 
-.lazymod-settings-control-separated {
-  margin-top: 10px;
+/* Settings sections are split into groups: a small label, then rows (text
+   left, control right) divided by a faint line. Groups are divided by the
+   section border color, so related controls stay visibly together. */
+.lazymod-settings-group {
+  display: grid;
+  min-width: 0;
+}
+
+.lazymod-settings-group + .lazymod-settings-group {
+  margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--lm-border);
+}
+
+.lazymod-settings-group-label {
+  margin-bottom: 6px;
+  color: var(--lm-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lazymod-settings-group > .lazymod-settings-control + .lazymod-settings-control {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(37, 50, 70, 0.6);
+}
+
+.lazymod-settings-group > .lazymod-settings-group-label + .lazymod-settings-hint {
+  margin-bottom: 8px;
+}
+
+.lazymod-settings-fields + .lazymod-settings-hint {
+  margin-top: 7px;
+}
+
+.lazymod-settings-group > .lazymod-settings-actions:first-child,
+.lazymod-settings-group > .lazymod-add-profile + .lazymod-settings-actions {
+  margin-top: 0;
+}
+
+/* Window scale and Focus Mode scale: slider and value on one line. */
+.lazymod-scale-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* AI suggestions › Confidence thresholds: Default, then one row per tag
+   group; labels left, equally wide number fields right. */
+.lazymod-threshold-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.lazymod-threshold-label {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.lazymod-threshold-label strong {
+  font-size: 12px;
+}
+
+.lazymod-threshold-input::placeholder {
+  color: var(--lm-muted);
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.lazymod-threshold-summary {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .lazymod-dock-controls {
@@ -1515,16 +1589,6 @@
 
 .lazymod-slider {
   accent-color: #78aaff;
-}
-
-.lazymod-threshold-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--lm-muted);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 #lm-scale-slider {

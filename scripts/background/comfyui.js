@@ -2,6 +2,7 @@
 // Flow: check node → fetch image (or take the copy captured by the content
 // script) → upload → submit workflow → poll history.
 import { COMFYUI_BASE_URL, LOG_PREFIX, MAX_ANALYSIS_IMAGE_BYTES, WD14_NODE_TYPE } from "../shared/constants.js";
+import { AI_TAG_GROUPS, isValidResolvedThresholds } from "../shared/ai-thresholds.js";
 
 const DEFAULT_WD14_MODEL = "wd-v1-4-moat-tagger-v2";
 const POLL_INTERVAL_MS = 800;
@@ -163,7 +164,8 @@ async function uploadImage(blob) {
   return uploaded.subfolder ? `${uploaded.subfolder}/${uploaded.name}` : uploaded.name;
 }
 
-function buildWorkflow(imageInput, nodeSchema, threshold) {
+/** `thresholds`: `{ general, character }` (shared/ai-thresholds.js), each sent to its node input. */
+function buildWorkflow(imageInput, nodeSchema, thresholds) {
   return {
     1: {
       class_type: "LoadImage",
@@ -174,8 +176,7 @@ function buildWorkflow(imageInput, nodeSchema, threshold) {
       inputs: {
         image: ["1", 0],
         model: getModelName(nodeSchema),
-        threshold,
-        character_threshold: Number(getNodeDefault(nodeSchema, "character_threshold", 0.85)),
+        ...Object.fromEntries(AI_TAG_GROUPS.map((group) => [group.node, thresholds[group.id]])),
         replace_underscore: Boolean(getNodeDefault(nodeSchema, "replace_underscore", false)),
         trailing_comma: false,
         exclude_tags: "",
@@ -241,15 +242,15 @@ async function waitForTags(promptId, reportProgress) {
  * image is `imageData` (captured by the content script) when given, otherwise
  * fetched from `imgUrl`. A failed fetch throws an error with
  * `imageFetchFailed: true`, after which the content script may retry with
- * `imageData`.
+ * `imageData`. `thresholds` is `{ general, character }`: the confidence
+ * threshold of each WD14 tag group (shared/ai-thresholds.js).
  */
-export async function analyzeImageWithWd14({ imgUrl, imageData }, requestedThreshold, reportProgress) {
+export async function analyzeImageWithWd14({ imgUrl, imageData }, thresholds, reportProgress) {
   if (imageData === undefined && (typeof imgUrl !== "string" || !imgUrl)) {
     throw new Error("No image URL was found for analysis.");
   }
-  const threshold = Number(requestedThreshold);
-  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
-    throw new Error("Invalid tag confidence threshold.");
+  if (!isValidResolvedThresholds(thresholds)) {
+    throw new Error("Invalid tag confidence thresholds.");
   }
 
   reportProgress("Connecting to ComfyUI...");
@@ -272,7 +273,7 @@ export async function analyzeImageWithWd14({ imgUrl, imageData }, requestedThres
   const imageInput = await uploadImage(blob);
 
   reportProgress("Preparing WD14 Tagger...");
-  const workflow = buildWorkflow(imageInput, nodeSchema, threshold);
+  const workflow = buildWorkflow(imageInput, nodeSchema, thresholds);
 
   reportProgress("Starting WD14 analysis...");
   const promptId = await submitWorkflow(workflow);

@@ -163,7 +163,7 @@ export function createFocusPalettePanel(api) {
     if (phase === "busy") return [el("p", { className: "lm-focus-ai-message", dataset: { state: "busy" }, text: message || "Analyzing the page image…" })];
     if (phase === "error") return [el("p", { className: "lm-focus-ai-message", dataset: { state: "error" }, text: message })];
     const entries = getSuggestedEntries();
-    if (!entries.length) return [el("p", { className: "lm-focus-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the threshold." })];
+    if (!entries.length) return [el("p", { className: "lm-focus-ai-message", dataset: { state: "empty" }, text: "No suggested tags above the thresholds." })];
     // Video: a note on how many frames the tags come from; each chip says how often.
     const note = getAnalysisKind() === "video" && message ? el("p", { className: "lm-focus-ai-message", dataset: { state: "note" }, text: message }) : null;
     return [note, el("div", { className: "lazymod-chips lm-focus-chips" }, entries.map(([tag, score]) => chip(tag, getSuggestionDetail(tag) || "AI suggestion", score)))].filter(Boolean);

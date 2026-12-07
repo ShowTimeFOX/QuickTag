@@ -7,6 +7,7 @@
 // `aiSuggestionsChanged`, so both views stay in sync.
 import { MESSAGE_ACTIONS } from "../shared/constants.js";
 import { formatTag } from "../shared/tags.js";
+import { DEFAULT_AI_GROUP_THRESHOLDS, DEFAULT_AI_THRESHOLD, describeThresholds, resolveThresholds } from "../shared/ai-thresholds.js";
 import { state } from "./state.js";
 import { emit, EVENTS } from "./events.js";
 import { getTargetImageSource } from "./page.js";
@@ -14,8 +15,9 @@ import { captureImageFromPage } from "./image-capture.js";
 
 const analysis = {
   /**
-   * WD14 returns an array of tags already filtered by threshold. An object of
-   * `{ tag: score }` is also supported and filtered locally by threshold.
+   * WD14 returns an array of tags already filtered by each group's threshold.
+   * An object of `{ tag: score }` is also supported; its tags have no group,
+   * so they are filtered locally by the Default threshold.
    */
   rawTags: {},
   /** "image" or "video": what the current or last run analyzed. */
@@ -27,8 +29,11 @@ const analysis = {
   activeId: null,
   /** "idle" (never run), "busy", "done", or "error". */
   phase: "idle",
-  threshold: 0.35,
-  lastThreshold: null,
+  /** Default threshold and per-group values (shared/ai-thresholds.js). */
+  defaultThreshold: DEFAULT_AI_THRESHOLD,
+  groupThresholds: { ...DEFAULT_AI_GROUP_THRESHOLDS },
+  /** The resolved thresholds of the last finished run. */
+  lastThresholds: null,
   status: { message: "", state: "info" },
 };
 
@@ -75,20 +80,25 @@ export function hasSuggestions() {
   return Array.isArray(analysis.rawTags) ? analysis.rawTags.length > 0 : Object.keys(analysis.rawTags).length > 0;
 }
 
-export function getThreshold() {
-  return analysis.threshold;
+/** `{ general, character }`: the threshold each tag group uses in the next analysis. */
+export function getThresholds() {
+  return resolveThresholds(analysis.defaultThreshold, analysis.groupThresholds);
 }
 
-export function getLastThreshold() {
-  return analysis.lastThreshold;
+export function getLastThresholds() {
+  return analysis.lastThresholds ? { ...analysis.lastThresholds } : null;
 }
 
-/** The threshold the next analysis uses (and that filters score lists). */
-export function setThreshold(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number === analysis.threshold) return;
-  analysis.threshold = number;
-  if (isScoreList() && hasSuggestions()) changed();
+/**
+ * Sets the Default threshold (`defaultThreshold`, a number) and the values of
+ * groups with their own threshold (`groupThresholds`, `{ group: number }`)
+ * for the next analysis. Score lists are filtered again right away.
+ */
+export function setThresholds({ defaultThreshold = analysis.defaultThreshold, groupThresholds = analysis.groupThresholds } = {}) {
+  const changedDefault = defaultThreshold !== analysis.defaultThreshold;
+  analysis.defaultThreshold = defaultThreshold;
+  analysis.groupThresholds = { ...groupThresholds };
+  if (changedDefault && isScoreList() && hasSuggestions()) changed();
 }
 
 /** Suggested tags allowed by the blacklist (and threshold for score lists): `[[tag, score|null]]`. */
@@ -96,7 +106,7 @@ export function getSuggestedEntries() {
   const isAllowed = (tag) => !state.tagBlacklist.includes(formatTag(tag));
   if (Array.isArray(analysis.rawTags)) return analysis.rawTags.filter(isAllowed).map((tag) => [formatTag(tag), null]);
   return Object.entries(analysis.rawTags)
-    .filter(([tag, score]) => score >= analysis.threshold && isAllowed(tag))
+    .filter(([tag, score]) => score >= analysis.defaultThreshold && isAllowed(tag))
     .map(([tag, score]) => [formatTag(tag), score]);
 }
 
@@ -106,7 +116,7 @@ export function getSuggestedTags() {
 
 /**
  * Sends one analyze request to the background script (`imgUrl` or
- * `imageData`, `analysisId`, `threshold`); resolves to the response, or
+ * `imageData`, `analysisId`, `thresholds`); resolves to the response, or
  * `{ runtimeError }` if it was not delivered.
  */
 export function requestComfyAnalysis(payload) {
@@ -124,18 +134,20 @@ const newRunId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
  * Starts an analysis run and makes it the current one (a newer run makes an
  * older one stale: its results are ignored). `onStop`, if given, lets the AI
  * button stop the run. Returns a handle for reporting:
- * `{ id, threshold, isCurrent(), progress(message), finish({ tags, details, message }), fail(message) }`.
+ * `{ id, thresholds, isCurrent(), progress(message), finish({ tags, details, message }), fail(message) }`.
+ * `thresholds` (each tag group's threshold) is fixed for the whole run, so
+ * every frame of a video uses the same values.
  */
 export function beginAnalysisRun({ kind, message, onStop = null }) {
   const id = newRunId();
-  const threshold = analysis.threshold;
+  const thresholds = getThresholds();
   Object.assign(analysis, { activeId: id, kind, rawTags: [], details: new Map(), phase: "busy", stopRun: onStop });
   setStatus(message, "working");
   const isCurrent = () => analysis.activeId === id;
   const end = () => Object.assign(analysis, { activeId: null, stopRun: null });
   return {
     id,
-    threshold,
+    thresholds,
     isCurrent,
     progress: (text) => {
       if (isCurrent()) setStatus(text, "working");
@@ -143,7 +155,7 @@ export function beginAnalysisRun({ kind, message, onStop = null }) {
     finish: ({ tags, details = new Map(), message: doneMessage }) => {
       if (!isCurrent()) return;
       end();
-      Object.assign(analysis, { rawTags: tags, details, lastThreshold: threshold, phase: "done" });
+      Object.assign(analysis, { rawTags: tags, details, lastThresholds: thresholds, phase: "done" });
       setStatus(doneMessage, "success");
     },
     fail: (text) => {
@@ -175,7 +187,7 @@ export function replaceVideoSuggestions({ tags, details, message }) {
 async function runImageAnalysis(run, source) {
   let backgroundFailure = "";
   if (!source.url.startsWith("blob:")) {
-    const response = await requestComfyAnalysis({ analysisId: run.id, imgUrl: source.url, threshold: run.threshold });
+    const response = await requestComfyAnalysis({ analysisId: run.id, imgUrl: source.url, thresholds: run.thresholds });
     if (!response?.imageFetchFailed) return response;
     backgroundFailure = response.error;
   }
@@ -188,14 +200,14 @@ async function runImageAnalysis(run, source) {
     return { success: false, error: `Could not get the image for analysis. ${backgroundFailure ? `${backgroundFailure} ` : ""}From the page: ${error.message}.` };
   }
   if (!run.isCurrent()) return null;
-  return requestComfyAnalysis({ analysisId: run.id, imageData, threshold: run.threshold });
+  return requestComfyAnalysis({ analysisId: run.id, imageData, thresholds: run.thresholds });
 }
 
 function finishImageRun(run, response) {
   if (response?.runtimeError) {
     run.fail(`Could not start analysis: ${response.runtimeError}`);
   } else if (response?.success && Array.isArray(response.data)) {
-    run.finish({ tags: response.data, message: `Fetched ${response.data.length} tags using threshold ${run.threshold.toFixed(2)}.` });
+    run.finish({ tags: response.data, message: `Fetched ${response.data.length} tags (thresholds: ${describeThresholds(run.thresholds)}).` });
   } else {
     run.fail(`Analysis failed: ${response?.error || "ComfyUI returned an invalid response."}`);
   }
@@ -216,8 +228,9 @@ export function startAnalysis() {
     });
 }
 
-export function initAiAnalysis({ threshold }) {
-  setThreshold(threshold);
+/** `thresholds`: `{ defaultThreshold, groupThresholds }` as saved in Settings. */
+export function initAiAnalysis(thresholds) {
+  setThresholds(thresholds);
   chrome.runtime.onMessage.addListener((request) => {
     if (request.action === MESSAGE_ACTIONS.analysisProgress && request.analysisId === analysis.activeId) {
       setStatus(request.message, "working");
