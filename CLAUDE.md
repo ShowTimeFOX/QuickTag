@@ -71,7 +71,7 @@ scripts/
       visual-effects.js Reduce visual effects (class on the shadow host)
       toast.js          page toast for quick tag actions (outside the window, above Focus Mode)
       chip-menu.js      right-click menu on a tag chip (Blacklist tag, Add to my palette); sets state.chipMenuOpen so Focus Mode ignores its Escape
-      ai-settings.js    AI threshold control (Settings)
+      ai-settings.js    AI confidence thresholds: Default + one row per tag group (Settings › AI suggestions)
       video-settings.js video sampling interval (Settings)
       focus-video.js    Focus Mode video and single-frame views, playback controls, frame strip (gets a `stage` from focus-image.js)
       zoom-view.js      pan/zoom (Fit, 1:1, wheel, drag) for one media element; Focus preview for image, video, and frames
@@ -85,6 +85,7 @@ scripts/
     video-sampling.js   sampling interval validation, frame times, frame tag aggregation (pure)
     tag-actions.js      selection → tags, Inbox › Quick add, blacklist (pure); tag-action-storage.js saves them
     editor-pages.js     EDITOR_MODES, editor addresses (editorPagePath/readEditorQuery), tabPlacementAfter
+    ai-thresholds.js    AI tag groups (general/character → WD14 inputs), Default fallback, validation (pure)
   editor/               editor page (pages/palette-editor.html): editor-session.js = shared lifecycle
                         (saved text, dirty, status, Save/Revert), palette-mode.js (JSON/easyJson, Save as
                         new palette), settings-modes.js (site profiles, AI blacklist), code-editor.js, easy-json.js
@@ -121,6 +122,13 @@ docs/                   project documents that are not part of the extension (v1
   keys without the prefix, and validates known keys in `content/config-backup.js`
   (add a rule there when adding a key).
 - Message actions: `MESSAGE_ACTIONS` in `shared/constants.js`.
+- AI analysis requests carry `thresholds: { general, character }` resolved by
+  `resolveThresholds` (`shared/ai-thresholds.js`); never send a single
+  threshold. A new tag group is an `AI_TAG_GROUPS` entry (Settings builds
+  its row from it).
+- Settings markup: sections (`data-settings-section`) → labeled
+  `.lazymod-settings-group` blocks → `.lazymod-settings-control` rows. Put a
+  new setting in the group it belongs to; don't add separator classes.
 - The editor page opens only through `requestEditor(mode, packId)`
   (`content/messaging.js`) → `openEditor` → `editorPagePath`, in a tab right
   after the sender's tab. A new editor mode is a module in `scripts/editor/`

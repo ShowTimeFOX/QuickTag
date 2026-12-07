@@ -18,8 +18,9 @@ source directory; `manifest.json` contains the shared browser configuration.
   arrow keys, Enter, and Escape; typing mode can start a search when focus is
   outside an editable field, including when the page uses an open shadow root.
 - **AI image analysis:** Send an image to the local ComfyUI-WD14-Tagger
-  integration. Review progress, filter suggestions by confidence threshold,
-  and exclude selected tags. The confidence threshold is saved locally.
+  integration. Review progress, filter suggestions by a confidence threshold
+  per tag group (General, Character, with a Default fallback), and exclude
+  selected tags. The thresholds are saved locally.
 - **Quick tag actions:** Select text on a page and right-click: **Add to my
   palette** puts the tags into the active pack's Inbox › Quick add category,
   **Blacklist tag** adds them to the AI blacklist. Right-click a tag chip for
@@ -159,12 +160,12 @@ if you need help.
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), `ai-thresholds.js` (AI tag groups, threshold defaults, fallback, and validation), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
 | `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads), `context-menus.js` (the "Add to my palette" and "Blacklist tag" menu items on selected text). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
 | `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI), `tag-actions.js` (context menu tag actions on the page, and the blacklist and quick-add actions the chip menu calls; no DOM). |
-| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js` (tag chips; right-click opens the chip menu), `chip-menu.js` (QuickTag's right-click menu on a tag chip: Blacklist tag, Add to my palette), `toast.js` (page toast for quick tag actions), `ai-settings.js` (AI threshold), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
+| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js` (tag chips; right-click opens the chip menu), `chip-menu.js` (QuickTag's right-click menu on a tag chip: Blacklist tag, Add to my palette), `toast.js` (page toast for quick tag actions), `ai-settings.js` (Default and per-group AI thresholds; builds one row per `AI_TAG_GROUPS` entry), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
 | `scripts/docs-page.js` | Docs page module: sidebar, one section at a time, `#section` and `#section/question` addresses, previous/next links. |
@@ -175,7 +176,7 @@ if you need help.
 | `pages/palette-editor.html` | Code/JSON editor page for tag packs, site profiles, and the AI blacklist. |
 | `pages/about.html` | Short About page: what QuickTag is, who it is for, highlights, version, and links to Docs. |
 | `pages/docs.html` | Docs page shell; the content comes from `scripts/docs/sections.js`. |
-| `pages/popup.html` | Floating tagger interface template. |
+| `pages/popup.html` | Floating tagger interface template. The Settings tab is a list of `.lazymod-section` elements with `data-settings-section` (`profile`, `ai`, `appearance`, `window`, `focus`, `configuration`), each split into `.lazymod-settings-group` blocks with a `.lazymod-settings-group-label` and rows (`.lazymod-settings-control`: text left, control right). |
 | `styles/tagger.css` | Shared styles for the tagger and its overlays. |
 | `styles/extension-popup.css` | Toolbar popup styles (including `.new-pill`, the low-profile update marker). |
 | `styles/palette-editor.css` | Palette editor styles. |
@@ -365,8 +366,24 @@ if you need help.
   results are a virtual "AI" group placed first in the group tabs (category
   "Suggestions") once an analysis has run; selecting it is view state in each
   palette, never written to `lazymod_global_palettes`, so it cannot clash
-  with a pack group named "AI". The threshold control is in Settings
-  (`ui/ai-settings.js`). Every analysis is a run (`beginAnalysisRun`): a
+  with a pack group named "AI". The thresholds are set in Settings
+  (`ui/ai-settings.js`) and modeled in `shared/ai-thresholds.js`: the WD14
+  node has two tag groups with their own input, `general` (`threshold`) and
+  `character` (`character_threshold`), and returns only the tags above them
+  (no scores or groups), so each request carries `thresholds: { general,
+  character }`, resolved from the Default threshold (`lazymod_ai_threshold`,
+  the single value of earlier versions) and the per-group values
+  (`lazymod_ai_group_thresholds`; a missing group uses Default; while the key
+  is not saved, `DEFAULT_AI_GROUP_THRESHOLDS` = `{ character: 0.85 }`, the
+  node default QuickTag used before). The background script
+  (`background/comfyui.js`) rejects requests without a 0–1 value for every
+  group and maps them onto the node inputs. A run fixes its thresholds when
+  it starts (`beginAnalysisRun`), so all frames of a video use the same
+  values; re-analysis starts a new run with the current ones. Score lists
+  (`{ tag: score }`, no group) are filtered locally by Default. Values are
+  `AI_THRESHOLD_RANGE` (0.10–0.95, two decimals); invalid saved values fall
+  back to Default, and the backup import validates the group object
+  (`isValidGroupThresholds`). Every analysis is a run (`beginAnalysisRun`): a
   newer run, Stop, or hiding the tagger makes the older run's answers be
   ignored. A tag can carry a detail (`getSuggestionDetail`), shown as the chip
   tooltip.
@@ -633,7 +650,7 @@ if you need help.
   pointer movement, fades it out (`is-closing`: opacity, 150 ms ease-out); a
   choice, `Escape`, a `pointerdown` outside, opening the dropdown, hiding the
   extension, or turning the setting off close it at once. Setting:
-  **Settings › Interface › Ghost scroll on the pack selector**
+  **Settings › Window & controls › Ghost scroll on the pack selector**
   (`lazymod_ghost_scroll`, on unless `false`), applied immediately and in
   every tab through storage change events; when it is off, wheel events over
   the switcher are left alone.

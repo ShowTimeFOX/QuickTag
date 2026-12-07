@@ -124,7 +124,7 @@ export const DOCS_SECTIONS = [
       {
         p: "Without opening the list, scroll the mouse wheel over the pack selector (in the tagger or in Focus Mode). Your packs appear in a small reel and slide past under the pointer, so you can keep the mouse still. When the pack you want is highlighted, click it. Move the pointer away, wait a moment, press `Esc`, or click elsewhere to close it without switching.",
       },
-      { p: "Don't want it? Turn off **Settings › Interface › Ghost scroll on the pack selector**. The wheel then scrolls the tagger as usual." },
+      { p: "Don't want it? Turn off **Settings › Window & controls › Ghost scroll on the pack selector**. The wheel then scrolls the tagger as usual." },
       { heading: "Import, export, and edit packs" },
       {
         list: [
@@ -143,7 +143,7 @@ export const DOCS_SECTIONS = [
       },
       {
         list: [
-          "**Settings › AI suggestions › Threshold**: lower it to get more suggestions, raise it to get only the most certain ones.",
+          "**Settings › AI suggestions › Confidence thresholds**: **General** (things in the image) and **Character** (named characters) each have their own value. Lower means more suggestions, higher only the most certain ones. Leave a group empty to use **Default**.",
           "**AI tag blacklist**: tags you never want suggested.",
           "The \"AI\" group is never saved into your pack.",
         ],
@@ -209,8 +209,8 @@ export const DOCS_SECTIONS = [
         list: [
           "**Move**: drag the window by its title. Clicking the buttons in the title bar never moves the window.",
           "**Resize**: drag the `◢` corner at the bottom left.",
-          "**Size**: **Settings › Interface › Window scale** makes everything bigger or smaller.",
-          "**Dock**: **Settings › Interface › Dock** attaches the window to an edge of the page, and the page makes room for it. Choose the edge next to it.",
+          "**Size**: **Settings › Appearance › Window scale** makes everything bigger or smaller.",
+          "**Dock**: **Settings › Window & controls › Dock window** attaches the window to an edge of the page, and the page makes room for it. Choose the edge next to it.",
         ],
       },
       { heading: "Collapse or hide" },
@@ -222,7 +222,7 @@ export const DOCS_SECTIONS = [
       },
       { heading: "Ghost Mode" },
       {
-        p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+G`. In **Settings › Interface** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
+        p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+G`. In **Settings › Window & controls › Ghost mode** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
       },
       { heading: "Focus Mode", since: "1.2.0" },
       {
@@ -354,7 +354,7 @@ export const DOCS_SECTIONS = [
               {
                 list: [
                   "Click the small tab on the edge of the page, if you see one. The window was hidden, not lost.",
-                  "Resize the browser window or change **Settings › Interface › Window scale**. QuickTag then pulls the window back inside the page.",
+                  "Resize the browser window or change **Settings › Appearance › Window scale**. QuickTag then pulls the window back inside the page.",
                   "Click **Dock**, then **Undock**, to start from a known position.",
                   "Still hidden everywhere? Click the toolbar icon and check that **Global visibility** is on.",
                 ],
@@ -421,7 +421,7 @@ export const DOCS_SECTIONS = [
                   "Make sure ComfyUI is running and its window is still open.",
                   "Start it with `--enable-cors-header` (see [Set up AI](#palette-ai)). Without it, ComfyUI refuses QuickTag.",
                   "\"Node not found\": install WD14 Tagger in ComfyUI, then restart ComfyUI.",
-                  "Too many or too few tags? Change the **Threshold** in **Settings › AI suggestions** and run AI again.",
+                  "Too many or too few tags? Change the **Confidence thresholds** in **Settings › AI suggestions** (General for things in the image, Character for characters) and run AI again.",
                 ],
               },
             ],

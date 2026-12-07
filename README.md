@@ -25,7 +25,7 @@ ComfyUI installation with the WD14 Tagger node.
   [File Hub](https://showtimefox-file-hub.pages.dev/) in the **Assets** tab.
 - Analyze the current image with ComfyUI-WD14-Tagger (**AI** in the tag
   palettes); suggested tags appear as an "AI" group at the start of the groups.
-  Adjust the confidence threshold in Settings.
+  Set a confidence threshold per tag group (General, Character) in Settings.
 - Analyze videos too: frames are sampled automatically (every 10 s by
   default) and their tags combined; Focus Mode adds a player with frame
   stepping and manual frame capture.
@@ -124,6 +124,40 @@ shows which other profiles match the page, in order. **Tag separator** sets how 
 split in this site's tag field: leave it empty for a space, or enter for
 example `, ` for comma-separated sites. Tags themselves keep underscores.
 
+## AI confidence thresholds
+
+The WD14 tagger sorts its tags into two groups, each with its own minimum
+confidence. Set them in **Settings › AI suggestions › Confidence thresholds**:
+
+- **Default** (0.35): used by every group without its own value.
+- **General** (empty, so Default): content, clothing, pose, background.
+- **Character** (0.85): named characters.
+
+Lower values show more suggestions. Leave a group empty to use Default; the
+field's placeholder shows that value, and the line below the fields shows
+what the next analysis uses (for example "General 0.35 · Character 0.85").
+Values go from 0.10 to 0.95. Changes apply to the next analysis of an image
+or a video (every frame uses the same values) and are saved when you leave
+the field. If you set a single threshold in an earlier version, it is now
+Default.
+
+## Settings
+
+The **Settings** tab is split into sections, each with small group labels:
+
+- **Current page profile**: the matched profile, **Page elements** (Pick
+  element for tag input, image, source, and video; the tag separator), and
+  **Profiles** (Add profile for *Whole site*, *Section*, *Pages like this*,
+  or *This page only*, and **Edit profiles**).
+- **AI suggestions**: **Confidence thresholds**, **Video** (frame sampling),
+  and **AI tag blacklist** (**Edit list**).
+- **Appearance**: theme, window scale, reduce visual effects.
+- **Window & controls**: docking, ghost mode (shortcut, hold only), and
+  ghost scroll on the pack selector.
+- **Focus Mode**: open it, its **Shortcuts**, and **Workspace** (scale,
+  **Edit layout JSON**).
+- **Configuration**: export, import, or restore defaults.
+
 ## Video analysis
 
 Pick the page's player with **Pick element** next to **Video** (the picker
@@ -195,7 +229,7 @@ pack selector (in the tagger or in Focus Mode) to flip through your packs: they 
 like a reel, so you can keep the mouse still. The pack under the pointer is
 highlighted; click it to switch. Move the pointer away, wait a
 moment, press `Esc`, or click elsewhere to close it without switching. Turn
-it off in **Settings › Interface › Ghost scroll on the pack selector**.
+it off in **Settings › Window & controls › Ghost scroll on the pack selector**.
 
 **Uninstall** (in the list, or **Uninstall** in the palette header for the
 selected pack) removes a pack right away and offers **Undo** for 5 seconds

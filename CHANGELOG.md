@@ -2,6 +2,18 @@
 
 ### Added
 
+- AI confidence thresholds per tag group (**Settings › AI suggestions ›
+  Confidence thresholds**): **Default**, plus **General** and **Character**,
+  the two tag groups of the WD14 tagger, each sent to its own tagger input.
+  A group left empty uses Default (its placeholder shows the value); the line
+  under the fields shows what the next analysis uses. Image analysis, every
+  video frame, and re-analysis use them, so the tagger and Focus Mode show
+  the same suggestions. The single threshold saved before becomes Default,
+  and Character starts at 0.85, the tagger's own default that QuickTag used
+  for characters until now, so results stay the same after updating. Values
+  are 0.10 to 0.95; out-of-range input is put back, and invalid saved values
+  fall back to Default. Configuration backups include the group values
+  (`lazymod_ai_group_thresholds`, validated on import).
 - Editor: **Revert** discards unsaved changes and goes back to the last
   saved version (a second click on "Discard changes?" confirms; Escape or a
   few seconds without clicking cancels). It is available only while there
@@ -63,6 +75,16 @@
 
 ### Changed
 
+- Settings is reorganized into sections with labeled groups:
+  **Current page profile** (Page elements, Profiles), **AI suggestions**
+  (Confidence thresholds, Video, AI tag blacklist), **Appearance** (theme,
+  window scale, reduced effects), **Window & controls** (Window, Ghost mode,
+  Pack selector), **Focus Mode** (Shortcuts, Workspace), and
+  **Configuration**. Rows in a group are divided by a faint line, and
+  controls line up on the right. The former Interface section is split into
+  Appearance and Window & controls. Nothing was removed.
+- The AI threshold accepts up to 0.95 (was 0.80), so the Character default
+  of 0.85 fits.
 - The editor (palette **Edit**, **Edit profiles**, **Edit list**) opens in a
   new tab right after the current tab instead of at the end of the tab
   strip; without a usable current tab it opens in the browser's default
