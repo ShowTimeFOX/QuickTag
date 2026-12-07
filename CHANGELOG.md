@@ -2,6 +2,15 @@
 
 ### Added
 
+- Editor: **Revert** discards unsaved changes and goes back to the last
+  saved version (a second click on "Discard changes?" confirms; Escape or a
+  few seconds without clicking cancels). It is available only while there
+  are unsaved changes, in every editor mode.
+- Palette editor: **Save as new palette** checks the JSON (or easyJson) and
+  saves it as a new pack with a new ID and a name no other pack uses
+  ("<name> (copy)", "(copy 2)", ...). The original pack is not changed. The
+  new pack becomes the tagger's active pack, and the editor goes on editing
+  it.
 - Browser context menu on selected text (new `contextMenus` permission):
   **Add to my palette** adds the selected tags to the **Inbox › Quick add**
   category of the active pack (the Inbox group is created last in the pack
@@ -54,6 +63,15 @@
 
 ### Changed
 
+- The editor (palette **Edit**, **Edit profiles**, **Edit list**) opens in a
+  new tab right after the current tab instead of at the end of the tab
+  strip; without a usable current tab it opens in the browser's default
+  place. All three open through one request, and the editor page shares one
+  lifecycle for loading, saving, unsaved changes, Revert, and status
+  messages. The Save button is labeled for what it saves (**Save palette**,
+  **Save settings**, **Save list**).
+- Saving a palette in the editor reads the stored palettes first, so packs
+  added and tagger changes made while the editor was open are kept.
 - The "new" markers are now small and low-key: the toolbar popup's update
   marker is a lowercase **new** pill next to "Extension updates" (it was a
   bold uppercase NEW at the edge of the card), and Docs headings of new
@@ -87,6 +105,10 @@
 
 ### Fixed
 
+- The editor no longer shows the easyJson toggle in the settings and AI
+  blacklist modes, where it did nothing.
+- Editor shortcuts (`Ctrl+S`, `Ctrl+Shift+F`) do nothing while the content
+  is still loading or being saved, instead of saving twice or failing.
 - A site profile with an invalid URL pattern no longer stops profile
   detection (and the tagger) on every page; such a pattern never matches, and
   configuration backups containing one are rejected.

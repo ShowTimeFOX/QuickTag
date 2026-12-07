@@ -84,7 +84,10 @@ scripts/
     file-hub.js         File Hub catalogue/pack validation (unsafe keys, limits, sha256)
     video-sampling.js   sampling interval validation, frame times, frame tag aggregation (pure)
     tag-actions.js      selection → tags, Inbox › Quick add, blacklist (pure); tag-action-storage.js saves them
-  editor/               palette editor components
+    editor-pages.js     EDITOR_MODES, editor addresses (editorPagePath/readEditorQuery), tabPlacementAfter
+  editor/               editor page (pages/palette-editor.html): editor-session.js = shared lifecycle
+                        (saved text, dirty, status, Save/Revert), palette-mode.js (JSON/easyJson, Save as
+                        new palette), settings-modes.js (site profiles, AI blacklist), code-editor.js, easy-json.js
   docs/                 Docs page content (sections.js: plain data, user language) and render.js
   extension-popup.js, palette-editor.js, about-page.js, docs-page.js, permissions-page.js   page entry modules (<script type="module">)
 docs/                   project documents that are not part of the extension (v1.2.0-todo.html checklist)
@@ -118,6 +121,11 @@ docs/                   project documents that are not part of the extension (v1
   keys without the prefix, and validates known keys in `content/config-backup.js`
   (add a rule there when adding a key).
 - Message actions: `MESSAGE_ACTIONS` in `shared/constants.js`.
+- The editor page opens only through `requestEditor(mode, packId)`
+  (`content/messaging.js`) → `openEditor` → `editorPagePath`, in a tab right
+  after the sender's tab. A new editor mode is a module in `scripts/editor/`
+  that uses the shared `editor-session.js` (don't add a separate save or
+  dirty-state flow).
 - Log prefix: `LOG_PREFIX` (`[QuickTag]`).
 - DOM ids/classes in the tagger use `lm-` / `lazymod-` prefixes.
 - ComfyUI URL is `COMFYUI_BASE_URL`; changing it also requires `host_permissions`.

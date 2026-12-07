@@ -129,7 +129,7 @@ export const DOCS_SECTIONS = [
       {
         list: [
           "**Import** adds a pack from a `.json` file. **Export** saves the selected pack as a file.",
-          "**Edit** opens the pack in the editor. Press **Save** (or `Ctrl+S`) to keep your changes.",
+          "**Edit** opens the pack in the editor, in a new tab next to the current one. Press **Save palette** (or `Ctrl+S`) to keep your changes, **Revert** to throw them away, or **Save as new palette** to keep them as a new pack and leave the original as it was.",
           "**Settings › Configuration** backs up or restores your whole QuickTag setup, or restores the defaults.",
         ],
       },
@@ -278,7 +278,7 @@ export const DOCS_SECTIONS = [
       { p: "The more specific profile always wins: **This page only** comes before **Pages like this**, then **Section**, then **Whole site**, no matter in which order you add them. **Also matches** shows the other profiles that would apply to this page." },
       { heading: "Edit profiles by hand" },
       {
-        p: "**Edit profiles** opens all profiles in the editor. Each one has a URL pattern and the three selectors. Profiles higher in the list win when several match. Save with **Save** or `Ctrl+S`.",
+        p: "**Edit profiles** opens all profiles in the editor. Each one has a URL pattern and the three selectors. Profiles higher in the list win when several match. Save with **Save settings** or `Ctrl+S`; **Revert** goes back to the last saved version.",
       },
       {
         code: '"example.com": {\n  "urlPattern": "^https://example\\\\.com/posts/\\\\d+",\n  "tagInputSelector": "#tags",\n  "imgSelector": "#image",\n  "linkSelector": "input[name=\'source\']",\n  "tagSeparator": ", "\n}',
@@ -391,7 +391,7 @@ export const DOCS_SECTIONS = [
             q: "I lost my changes in the editor, or it warns about unsaved changes",
             a: [
               {
-                p: "The pack and profile editor shows **Unsaved changes** until you click **Save** (or press `Ctrl+S`). If you close the tab before saving, your browser asks you first. Choose to stay, then save.",
+                p: "The editor shows **Unsaved changes** until you save (the button or `Ctrl+S`). If you close the tab before saving, your browser asks you first. Choose to stay, then save. To throw your changes away instead, click **Revert**, then **Discard changes?**.",
               },
               {
                 p: "Changes in the tagger itself (picked elements, separator, settings, Focus Mode layouts) are saved right away. Back up your setup from time to time in **Settings › Configuration**.",

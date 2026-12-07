@@ -14,7 +14,8 @@ ComfyUI installation with the WD14 Tagger node.
 - Organize tags into palettes, groups, and categories; import and export palette
   JSON files.
 - Edit palettes with JSON formatting, easyJson mode, and optional word wrap
-  with aligned line numbers and current-line highlighting.
+  with aligned line numbers and current-line highlighting; revert unsaved
+  edits or save them as a new palette.
 - Add or remove tags individually or in batches, and search with fuzzy matching.
 - Find any installed tag pack by name, group, category, or tag from the pack
   selector, and uninstall packs with Undo.
@@ -75,6 +76,24 @@ tag field. **AI** analyzes the page image with ComfyUI; while it runs, the
 button shows a spinner, and the "AI" group at the start of the groups shows
 the progress, the suggested tags, or what went wrong. The "AI" group is not
 saved into the pack. The palette uses the full height of the tagger window.
+
+### Editing packs, profiles, and the blacklist
+
+**Edit** in the palette, **Edit profiles** in Settings, and **Edit list**
+under the AI tag blacklist open the editor in a new tab right next to the
+current one. The editor has:
+
+- **Save palette** / **Save settings** / **Save list** (`Ctrl+S`): checks the
+  content and saves it. Invalid JSON is reported and nothing is saved.
+- **Revert**: discards unsaved changes and goes back to the last saved
+  version. Click it, then click **Discard changes?** to confirm (Escape
+  cancels).
+- **Save as new palette** (palette only): saves the edited pack as a new pack
+  with a free name such as "Characters (copy)". The original pack stays as it
+  was, the new one becomes the active pack, and further saves go to it.
+- **Format** (`Ctrl+Shift+F`), **Word wrap**, and, for packs, **easyJson**.
+
+Closing the tab with unsaved changes asks for confirmation first.
 
 ## Site profiles and tag separator
 

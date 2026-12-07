@@ -44,7 +44,10 @@ source directory; `manifest.json` contains the shared browser configuration.
   version is indicated by a "NEW" badge on the toolbar icon and a small
   lowercase "new" pill next to the popup's update card title.
 - **Palette editor:** Edit palette JSON with formatting support, word wrapping,
-  or the easier-to-read easyJson format.
+  or the easier-to-read easyJson format. Revert discards unsaved edits, and
+  Save as new palette stores the edits as a new pack without changing the
+  original. The same editor edits site profiles and the AI blacklist; it
+  opens in a tab next to the current one.
 - **Tab strips:** Group and category strips scroll with the mouse wheel or
   with arrow buttons that appear when the strip overflows.
 - **Focus Mode:** `Alt+A` opens a full-screen workspace with the page image
@@ -156,7 +159,7 @@ if you need help.
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
 | `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads), `context-menus.js` (the "Add to my palette" and "Blacklist tag" menu items on selected text). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
@@ -166,10 +169,10 @@ if you need help.
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
 | `scripts/docs-page.js` | Docs page module: sidebar, one section at a time, `#section` and `#section/question` addresses, previous/next links. |
 | `scripts/docs/` | Docs content and rendering: `sections.js` (all Docs text as plain data: `DOCS_SECTIONS` and `RELEASES`; editing notes at the top) and `render.js` (blocks and inline `**bold**`, `` `code` ``, `[label](target)` to DOM with `createElement`/`textContent`). |
-| `scripts/palette-editor.js` | Editor page module: loads, validates, converts, and saves tag packs, site profiles, and the AI blacklist. |
-| `scripts/editor/` | Editor components: `easy-json.js` (easyJson format) and `code-editor.js` (line numbers and word wrap). |
+| `scripts/palette-editor.js` | Editor page entry: reads the mode from the address, picks the mode module, and wires the toolbar (Save, Save as new palette, Revert, Format, word wrap, easyJson), shortcuts, and the unsaved-changes warning. |
+| `scripts/editor/` | Editor components: `editor-session.js` (the lifecycle every mode shares: saved text, unsaved changes, status, parse errors, saving, Revert with confirmation), `palette-mode.js` (tag packs: JSON/easyJson, Save, Save as new palette), `settings-modes.js` (site profiles and AI blacklist), `easy-json.js` (easyJson format), and `code-editor.js` (line numbers and word wrap). |
 | `pages/extension-popup.html` | Toolbar popup for global visibility, ComfyUI status, updates, and the About link. |
-| `pages/palette-editor.html` | Palette and settings editor page. |
+| `pages/palette-editor.html` | Code/JSON editor page for tag packs, site profiles, and the AI blacklist. |
 | `pages/about.html` | Short About page: what QuickTag is, who it is for, highlights, version, and links to Docs. |
 | `pages/docs.html` | Docs page shell; the content comes from `scripts/docs/sections.js`. |
 | `pages/popup.html` | Floating tagger interface template. |
@@ -242,7 +245,28 @@ if you need help.
 - Export includes entries from the extension's local storage. Import validates
   the file and replaces the saved entries. Restoring defaults clears extension
   storage and reloads the current page to apply the initial state.
-- The palette editor opens as an internal extension page. Its easyJson mode
+- The editor (`pages/palette-editor.html`) opens as an internal extension
+  page. The tagger opens it only through `requestEditor(mode, packId)`
+  (`content/messaging.js`), which sends `MESSAGE_ACTIONS.openEditor` with one
+  of `EDITOR_MODES` (`shared/editor-pages.js`: `palette` with a `packId`,
+  `site-configs`, `ai-blacklist`). The background builds the address with
+  `editorPagePath` (invalid requests are refused) and opens the tab at
+  `tabPlacementAfter(sender.tab)`: right after the tab that asked; without
+  a sender tab (e.g. the toolbar popup), after the active tab of the last
+  focused window; and if that place is refused or unknown, in the browser's
+  default place. The editor page reads its address with `readEditorQuery`.
+  All modes share `editor/editor-session.js`: the saved text is the
+  baseline (unsaved changes = the text differs from it), Save and Format
+  are disabled while loading or saving (shortcuts too), parse errors are
+  reported as "Invalid …: <message>", **Revert** asks once ("Discard
+  changes?", 5 s, Escape cancels) and puts the saved text back without
+  saving, and closing the tab with unsaved changes asks first. Palette
+  saves read `lazymod_global_palettes` again before writing, so packs added
+  meanwhile are kept; Save makes the edited pack active (as before). **Save
+  as new palette** stores the parsed pack under `createPackId("copy", …)`
+  with `uniquePackName` (`shared/palette.js`: "<name> (copy)", "(copy 2)",
+  …), makes it active, leaves the source pack untouched, and switches the
+  editor's address to the new pack. Its easyJson mode
   edits pack structure without requiring users to write JSON syntax by hand.
   Default packs are fetched from the two bundled JSON files on first
   initialization. A saved initialization marker prevents deleted default packs
