@@ -2,7 +2,7 @@
 // No shadow-DOM rendering here; see ui/palette-panel.js.
 import { LOG_PREFIX, STORAGE_KEYS, DEFAULT_PALETTE_FILES } from "../shared/constants.js";
 import { loadData, saveData } from "../shared/storage.js";
-import { normalizePalettePack, firstPaletteLocation, decodePaletteData, encodePaletteData } from "../shared/palette.js";
+import { normalizePalettePack, firstPaletteLocation, decodePaletteData, encodePaletteData, createPackId } from "../shared/palette.js";
 import { formatTag } from "../shared/tags.js";
 import { state } from "./state.js";
 import { searchPack } from "./fuzzy-search.js";
@@ -149,7 +149,7 @@ export function selectCategory(categoryName) {
 /** Imports a pack from a JSON file and activates it. Throws on invalid JSON. */
 export async function importPackFile(file) {
   const pack = normalizePalettePack(JSON.parse(await file.text()), file.name.replace(/\.json$/i, ""));
-  const packId = `import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const packId = createPackId("import", state.paletteData.packs);
   await commitPaletteData(withActivePack({ ...state.paletteData.packs, [packId]: pack }, packId));
 }
 

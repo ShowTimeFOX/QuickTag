@@ -54,9 +54,8 @@ export const MESSAGE_ACTIONS = Object.freeze({
   analyzeImage: "analyze_image",
   analysisProgress: "analysis_progress",
   openAboutPage: "open_about_page",
-  openPaletteEditor: "open_palette_editor",
-  openSiteConfigEditor: "open_site_config_editor",
-  openAiBlacklistEditor: "open_ai_blacklist_editor",
+  // `{ mode, packId }`: one of EDITOR_MODES (shared/editor-pages.js).
+  openEditor: "open_editor",
   fileHubCatalogue: "file_hub_catalogue",
   fileHubDownload: "file_hub_download",
   fileHubRequestPermission: "file_hub_request_permission",

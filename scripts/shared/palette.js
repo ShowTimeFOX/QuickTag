@@ -124,3 +124,30 @@ export function decodePaletteData(data) {
 export function serializePalettePack(pack) {
   return JSON.stringify({ name: pack.name, groups: pack.groups }, null, 2);
 }
+
+const COPY_SUFFIX = / \(copy(?: \d+)?\)$/i;
+
+/**
+ * `name` if no pack in `packs` uses it (ignoring case and spaces at the ends),
+ * else "<name> (copy)", "<name> (copy 2)", ... — an earlier "(copy N)" suffix
+ * is replaced, not repeated.
+ */
+export function uniquePackName(name, packs) {
+  const taken = new Set(Object.values(packs || {}).map((pack) => String(pack?.name ?? "").trim().toLowerCase()));
+  const wanted = String(name ?? "").trim() || "Untitled palette";
+  if (!taken.has(wanted.toLowerCase())) return wanted;
+  const base = wanted.replace(COPY_SUFFIX, "") || wanted;
+  for (let number = 1; ; number += 1) {
+    const candidate = `${base} (copy${number === 1 ? "" : ` ${number}`})`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+/** A pack ID that `packs` does not use yet: `<prefix>-<time>-<random>`. */
+export function createPackId(prefix, packs) {
+  let packId;
+  do {
+    packId = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  } while (Object.hasOwn(packs || {}, packId));
+  return packId;
+}

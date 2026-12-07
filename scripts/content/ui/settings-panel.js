@@ -1,9 +1,10 @@
 // Settings view: active site profile summary, AI blacklist summary, editor
 // shortcuts, and configuration backup / restore.
-import { FALLBACK_SITE_KEY, LOG_PREFIX, MESSAGE_ACTIONS, createDefaultSiteConfigs } from "../../shared/constants.js";
+import { FALLBACK_SITE_KEY, LOG_PREFIX, createDefaultSiteConfigs } from "../../shared/constants.js";
 import { state } from "../state.js";
 import { on, EVENTS } from "../events.js";
-import { requestExtensionPage } from "../messaging.js";
+import { requestEditor } from "../messaging.js";
+import { EDITOR_MODES } from "../../shared/editor-pages.js";
 import { addProfileForCurrentPage, getActiveSiteConfig, getMatchingProfileKeys, getProfileScopes, saveActiveProfileFields } from "../site-profiles.js";
 import { DEFAULT_TAG_SEPARATOR, normalizeTagSeparator } from "../../shared/tags.js";
 import { exportConfiguration, readBackupFile, replaceConfiguration, resetConfiguration } from "../config-backup.js";
@@ -200,10 +201,10 @@ export function initSettingsPanel() {
   });
 
   $("#lm-edit-site-configs").onclick = () => {
-    requestExtensionPage({ action: MESSAGE_ACTIONS.openSiteConfigEditor }, "Could not open settings editor");
+    requestEditor(EDITOR_MODES.siteConfigs);
   };
   $("#lm-edit-blacklist").onclick = () => {
-    requestExtensionPage({ action: MESSAGE_ACTIONS.openAiBlacklistEditor }, "Could not open AI blacklist editor");
+    requestEditor(EDITOR_MODES.aiBlacklist);
   };
 
   initConfigBackup();

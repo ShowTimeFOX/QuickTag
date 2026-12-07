@@ -154,6 +154,17 @@ h1 {
   color: #d5e6ff;
 }
 
+/* Revert waiting for the confirming click ("Discard changes?"). */
+.revert-button.is-confirming {
+  border-color: rgba(255, 140, 120, 0.55);
+  background: rgba(214, 84, 64, 0.16);
+  color: #ffc2b5;
+}
+
+.button[hidden] {
+  display: none;
+}
+
 .easy-json-toggle[aria-pressed="true"] {
   border-color: #568fe0;
   background: rgba(54, 119, 209, 0.2);

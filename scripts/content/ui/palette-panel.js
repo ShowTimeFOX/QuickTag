@@ -4,7 +4,7 @@
 // run can be stopped with the same button), and its suggested tags appear as
 // an extra group at the start of the group tabs (never saved into the pack).
 // The analysis lives in ../ai-analysis.js and ../media-analysis.js.
-import { LOG_PREFIX, STORAGE_KEYS, MESSAGE_ACTIONS } from "../../shared/constants.js";
+import { LOG_PREFIX, STORAGE_KEYS } from "../../shared/constants.js";
 import { formatTag } from "../../shared/tags.js";
 import { onLocalStorageChange } from "../../shared/storage.js";
 import { decodePaletteData } from "../../shared/palette.js";
@@ -13,7 +13,8 @@ import { emit, on, EVENTS } from "../events.js";
 import { addTagToMain, getMainTags, isEditableTarget, setMainTags } from "../page.js";
 import { canStopAnalysis, getAnalysisKind, getAnalysisPhase, getAnalysisStatus, getSuggestedEntries, getSuggestedTags, getSuggestionDetail } from "../ai-analysis.js";
 import { toggleMediaAnalysis } from "../media-analysis.js";
-import { requestExtensionPage } from "../messaging.js";
+import { requestEditor } from "../messaging.js";
+import { EDITOR_MODES } from "../../shared/editor-pages.js";
 import {
   exportActivePack,
   getActivePack,
@@ -407,7 +408,7 @@ export function initPalettePanel() {
 
   $("#lm-edit-pack").onclick = () => {
     if (!getActivePack()) return;
-    requestExtensionPage({ action: MESSAGE_ACTIONS.openPaletteEditor, packId: state.paletteData.activePackId }, "Could not open the editor");
+    requestEditor(EDITOR_MODES.palette, state.paletteData.activePackId);
   };
 
   $$(".lazymod-palette-scroller").forEach((scroller) => {
