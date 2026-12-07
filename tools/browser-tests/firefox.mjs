@@ -17,6 +17,7 @@ import { runTitleBarChecks } from "./titlebar-checks.mjs";
 import { runAiImageChecks } from "./ai-image-checks.mjs";
 import { runVideoChecks } from "./video-checks.mjs";
 import { runTagActionChecks } from "./tag-action-checks.mjs";
+import { runEditorChecks } from "./editor-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -276,6 +277,9 @@ try {
   const builtin = await openExtensionPage("pages/palette-editor.html?packId=builtin-import");
   const builtinState = await waitFor(builtin, PROBES.editorState, (state) => state?.statusState === "error" || state?.status === "Ready");
   check("Editor: missing data/import.json fails gracefully", builtinState?.statusState === "error" && /no longer bundled/.test(builtinState.status) && builtinState.disabled === true, builtinState);
+
+  // Opening next to the tab, Revert, Save as new palette, per-mode toolbar.
+  await runEditorChecks({ openEditor: (query) => openExtensionPage(`pages/palette-editor.html?${query}`), evaluate, check, extensionPage: popup, contentPage: plain });
   await sleep(500);
 } catch (error) {
   check("Harness completed", false, error.stack);

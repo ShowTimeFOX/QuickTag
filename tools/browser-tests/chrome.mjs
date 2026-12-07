@@ -15,6 +15,7 @@ import { runTitleBarChecks } from "./titlebar-checks.mjs";
 import { runAiImageChecks } from "./ai-image-checks.mjs";
 import { runVideoChecks } from "./video-checks.mjs";
 import { runTagActionChecks } from "./tag-action-checks.mjs";
+import { runEditorChecks } from "./editor-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -310,6 +311,9 @@ try {
   const builtin = await openTab(editorUrl("packId=builtin-import"), "editor-builtin-import");
   const builtinState = await waitFor(builtin.sessionId, PROBES.editorState, (state) => state?.statusState === "error" || state?.status === "Ready");
   check("Editor: missing data/import.json fails gracefully", builtinState?.statusState === "error" && /no longer bundled/.test(builtinState.status) && builtinState.disabled === true, builtinState);
+
+  // Opening next to the tab, Revert, Save as new palette, per-mode toolbar.
+  await runEditorChecks({ openEditor: (query) => openTab(editorUrl(query), "editor-checks"), evaluate: adapters.evaluate, check, extensionPage: popup, contentPage: plain });
 
   await sleep(500);
 } catch (error) {
