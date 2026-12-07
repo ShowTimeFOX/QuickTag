@@ -54,10 +54,12 @@
       <section id="update-card" class="update-card" aria-live="polite">
         <div class="update-heading">
           <div>
-            <strong>Extension updates</strong>
+            <span class="update-title">
+              <strong>Extension updates</strong>
+              <span id="update-indicator" class="new-pill" title="An update is available" hidden>new</span>
+            </span>
             <span id="update-version" class="update-version">Current version · loading…</span>
           </div>
-          <span id="update-indicator" class="update-indicator" hidden>NEW</span>
         </div>
         <p id="update-status" class="update-status">Checking GitHub…</p>
         <button id="update-download" type="button" class="update-button" disabled>Check for updates</button>

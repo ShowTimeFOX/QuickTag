@@ -9,12 +9,12 @@
 //   page address (docs.html#<id>); keep existing ids stable, other pages link
 //   to them.
 // - New feature: add blocks to the section where people would look for it,
-//   and mark the heading with `since: "x.y.z"` for a small version badge.
+//   and mark the heading with `since: "x.y.z"` for a small "new in v…" marker.
 // - New common problem: add an item to the `faq` block in "troubleshooting".
 // - New release: add an entry at the top of RELEASES (newest first).
 //
 // Blocks (each is an object with one of these shapes):
-//   { heading: "Title", since: "1.2.0" }   sub-heading, optional badge
+//   { heading: "Title", since: "1.2.0" }   sub-heading, optional "new" marker
 //   { p: "Text" }                           paragraph
 //   { steps: ["First", "Then"] }           numbered steps
 //   { list: ["Point", "Point"] }           bullet list

@@ -24,7 +24,8 @@ export function strokeIcon(pathData, className = "docs-icon") {
   return svg;
 }
 
-export const versionBadge = (version, text = `v${version}`) => el("span", { className: "docs-badge", text, attrs: { title: `Since QuickTag ${version}` } });
+// A low-profile marker for headings of features added in `version`.
+const newPill = (version) => el("span", { className: "docs-new", text: `new in v${version}`, attrs: { title: `Since QuickTag ${version}` } });
 
 // **bold**, `code`, [label](target)
 const INLINE_PATTERN = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -88,7 +89,7 @@ function renderFaq(items, sectionId) {
 
 function renderBlock(block, sectionId, releases) {
   if (block.heading !== undefined) {
-    return el("h2", { className: "docs-heading" }, [...inline(block.heading), block.since ? versionBadge(block.since, `New in v${block.since}`) : null]);
+    return el("h2", { className: "docs-heading" }, [...inline(block.heading), block.since ? newPill(block.since) : null]);
   }
   if (block.p !== undefined) return el("p", {}, inline(block.p));
   if (block.steps) return el("ol", { className: "docs-steps" }, block.steps.map((step) => el("li", {}, inline(step))));
