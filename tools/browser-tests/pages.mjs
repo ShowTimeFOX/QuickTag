@@ -345,6 +345,25 @@ export const PROBES = {
     connection: document.querySelector("#connection-status")?.textContent,
     saveError: document.querySelector("#save-error")?.hidden === false ? document.querySelector("#save-error").textContent : "",
   }))()`,
+  // Shows the update "new" pill for a moment (it is hidden without an update) and measures it next to the card title.
+  popupNewPill: `(() => {
+    const pill = document.querySelector("#update-indicator");
+    const wasHidden = pill.hidden;
+    pill.hidden = false;
+    const style = getComputedStyle(pill);
+    const box = pill.getBoundingClientRect();
+    const title = pill.parentElement.querySelector("strong").getBoundingClientRect();
+    const result = {
+      text: pill.textContent,
+      className: pill.className,
+      fontSize: parseFloat(style.fontSize),
+      fontWeight: Number(style.fontWeight),
+      height: box.height,
+      besideTitle: box.left >= title.right && Math.abs(box.top + box.height / 2 - (title.top + title.height / 2)) <= 2,
+    };
+    pill.hidden = wasHidden;
+    return result;
+  })()`,
   clickGlobalToggle: `(() => { document.querySelector("#global-toggle").click(); return true; })()`,
   editorState: `(() => ({
     title: document.title,

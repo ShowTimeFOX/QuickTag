@@ -32,6 +32,20 @@ const DOCS_STATE = `(() => {
     externalLinks: [...(section?.querySelectorAll("a[href^='http']") || [])].map((link) => ({ href: link.href, target: link.target, rel: link.rel })),
     faq: [...(section?.querySelectorAll("details[data-faq]") || [])].map((item) => ({ id: item.dataset.faq, open: item.open })),
     badges: [...(section?.querySelectorAll(".docs-badge") || [])].map((badge) => badge.textContent),
+    headingBadges: section ? section.querySelectorAll(".docs-heading .docs-badge").length : 0,
+    newMarkers: [...(section?.querySelectorAll(".docs-heading .docs-new") || [])].map((marker) => {
+      const style = getComputedStyle(marker);
+      const box = marker.getBoundingClientRect();
+      const heading = marker.closest(".docs-heading").getBoundingClientRect();
+      return {
+        text: marker.textContent,
+        fontSize: parseFloat(style.fontSize),
+        fontWeight: Number(style.fontWeight),
+        textTransform: style.textTransform,
+        height: box.height,
+        inHeading: box.top >= heading.top - 1 && box.bottom <= heading.bottom + 1,
+      };
+    }),
     version: document.getElementById("docs-version").textContent,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
@@ -78,6 +92,16 @@ export async function runAboutChecks({ openAbout, openDocs, evaluate, check }) {
       jargon.length === 0 &&
       visited.every((state) => !state.overflow),
     { sections: visited.map((state) => [state.section, state.title, state.blocks]), brokenLinks, unsafeExternal, jargon },
+  );
+
+  // Headings of new features carry a low-profile lowercase "new in v…" marker, not a bold badge.
+  const markers = visited.flatMap((state) => state.newMarkers);
+  check(
+    'Docs: new features are marked with a small lowercase "new in v…" pill (10px, regular weight, within the heading)',
+    markers.length > 0 &&
+      visited.every((state) => state.headingBadges === 0) &&
+      markers.every((marker) => /^new in v\d+\.\d+\.\d+$/.test(marker.text) && marker.fontSize === 10 && marker.fontWeight <= 500 && marker.textTransform === "none" && marker.height <= 18 && marker.inHeading),
+    { markers: markers.slice(0, 3), count: markers.length, headingBadges: visited.map((state) => state.headingBadges) },
   );
 
   const troubleshooting = visited.find((state) => state.section === "troubleshooting");

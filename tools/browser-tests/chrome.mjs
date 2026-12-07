@@ -258,6 +258,12 @@ try {
   const popup = await openTab(`chrome-extension://${extensionId}/pages/extension-popup.html`, "popup");
   const popupState = await waitFor(popup.sessionId, PROBES.popupState, (state) => state && !/Checking/.test(state.updateStatus));
   check("Popup module loads; background answers check_updates", popupState && !/Could not contact/.test(popupState.updateStatus), popupState);
+  const newPill = await evaluate(popup.sessionId, PROBES.popupNewPill);
+  check(
+    'Popup: the update marker is a small lowercase "new" pill next to the card title',
+    newPill?.text === "new" && newPill.className === "new-pill" && newPill.fontSize === 10 && newPill.fontWeight <= 500 && newPill.height <= 16 && newPill.besideTitle,
+    newPill,
+  );
 
   await evaluate(popup.sessionId, PROBES.clickGlobalToggle);
   const hiddenDisplay = await waitFor(plain.sessionId, PROBES.hostDisplay, (display) => display === "none");

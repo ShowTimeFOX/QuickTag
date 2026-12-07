@@ -233,6 +233,12 @@ try {
   const popup = await openExtensionPage("pages/extension-popup.html");
   const popupState = await waitFor(popup, PROBES.popupState, (state) => state && state.updateStatus && !/Checking/.test(state.updateStatus), 15000);
   check("Popup module loads; background answers check_updates", popupState && popupState.updateStatus && !/Could not contact/.test(popupState.updateStatus), popupState);
+  const newPill = await evaluate(popup, PROBES.popupNewPill);
+  check(
+    'Popup: the update marker is a small lowercase "new" pill next to the card title',
+    newPill?.text === "new" && newPill.className === "new-pill" && newPill.fontSize === 10 && newPill.fontWeight <= 500 && newPill.height <= 16 && newPill.besideTitle,
+    newPill,
+  );
 
   await evaluate(popup, PROBES.clickGlobalToggle);
   const hiddenDisplay = await waitFor(plain, PROBES.hostDisplay, (display) => display === "none");
