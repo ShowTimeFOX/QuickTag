@@ -16,6 +16,7 @@ import { runAiImageChecks } from "./ai-image-checks.mjs";
 import { runVideoChecks } from "./video-checks.mjs";
 import { runTagActionChecks } from "./tag-action-checks.mjs";
 import { runEditorChecks } from "./editor-checks.mjs";
+import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -276,6 +277,9 @@ try {
 
   // Context menu actions and right-click on tag chips (an extension page sends the menu message).
   await runTagActionChecks({ ...adapters, extensionPage: popup });
+
+  // AI thresholds per tag group and the Settings layout (storage is read and restored from the popup page).
+  await runAiThresholdChecks({ ...adapters, extensionPage: popup });
 
   // Editor modes
   await runPermissionPageChecks({

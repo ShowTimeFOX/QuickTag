@@ -80,7 +80,11 @@ function handleHub(req, res) {
 // records the Content-Type of each uploaded image and whether it is a PNG or
 // JPEG. `tagsFor(uploadNumber)` can vary the tags per image (video frames);
 // `promptDelayMs` delays each analysis (stopping a video run mid-way).
-export const comfyState = { online: false, uploads: [], tagsFor: null, promptDelayMs: 0 };
+// `prompts` records the tagger node's group thresholds of each analysis
+// (`threshold` for general tags, `character_threshold` for characters). With
+// `scoredTags` (`[{ tag, group: "general" | "character", score }]`) the mock
+// answers like WD14: only the tags at or above their group's threshold.
+export const comfyState = { online: false, uploads: [], tagsFor: null, promptDelayMs: 0, prompts: [], scoredTags: null };
 // Every request for an image file: the host it was asked from and its kind:
 // "img" for an <img> load (Accept starts with image/), "fetch" for fetch().
 // (Sec-Fetch-Dest is not sent to non-secure hosts such as IMAGE_HOST.)
@@ -116,9 +120,20 @@ function handleComfy(req, res) {
     return undefined;
   }
   if (path === "/prompt") {
-    const promptId = `mock-prompt-${comfyState.uploads.length}`;
-    mockPrompts.set(promptId, comfyState.tagsFor?.(comfyState.uploads.length) || MOCK_AI_TAGS);
-    setTimeout(() => json({ prompt_id: promptId, node_errors: {} }), comfyState.promptDelayMs);
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      let inputs = {};
+      try {
+        inputs = JSON.parse(Buffer.concat(chunks).toString("utf8")).prompt?.["2"]?.inputs || {};
+      } catch {}
+      const thresholds = { threshold: inputs.threshold, character_threshold: inputs.character_threshold };
+      comfyState.prompts.push(thresholds);
+      const promptId = `mock-prompt-${comfyState.uploads.length}`;
+      const scored = comfyState.scoredTags?.filter((entry) => entry.score >= (entry.group === "character" ? thresholds.character_threshold : thresholds.threshold)).map((entry) => entry.tag);
+      mockPrompts.set(promptId, scored || comfyState.tagsFor?.(comfyState.uploads.length) || MOCK_AI_TAGS);
+      setTimeout(() => json({ prompt_id: promptId, node_errors: {} }), comfyState.promptDelayMs);
+    });
     return undefined;
   }
   const history = /^\/history\/(.+)$/.exec(path);

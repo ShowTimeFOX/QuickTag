@@ -182,8 +182,10 @@ export async function runVideoChecks(adapters) {
     // Automatic run from the tagger's AI button (new tab: the saved interval is loaded).
     const tagger = await openVideoPage(adapters, "/video");
     const uploadsBefore = comfyState.uploads.length;
+    const promptsBefore = comfyState.prompts.length;
     const result = await analyzeFromTagger(adapters, tagger);
     const uploads = comfyState.uploads.slice(uploadsBefore);
+    const prompts = comfyState.prompts.slice(promptsBefore);
     check(
       `Video analysis: the AI button samples ${EXPECTED_FRAMES} frames (every ${SAMPLE_INTERVAL} s), sends them one by one as JPEGs, and combines their tags with frame counts; the page's video is not moved`,
       uploads.length === EXPECTED_FRAMES &&
@@ -196,6 +198,14 @@ export async function runVideoChecks(adapters) {
         result.pageVideo.time === 0 &&
         result.pageVideo.paused,
       { uploads: uploads.length, result },
+    );
+
+    // Every frame request carries each tag group's threshold (here the
+    // defaults: General uses Default 0.35, Character 0.85).
+    check(
+      "Video analysis: every sampled frame is analyzed with the per-group thresholds (General 0.35, Character 0.85 by default)",
+      prompts.length === EXPECTED_FRAMES && prompts.every((prompt) => prompt.threshold === 0.35 && prompt.character_threshold === 0.85),
+      prompts,
     );
 
     // Stop mid-run: no more frames are sent, and the button is the AI button again.
