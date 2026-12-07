@@ -349,7 +349,8 @@ Palette editing, tagging, and other non-AI features do not require ComfyUI.
 
 The toolbar popup checks the configured public GitHub Gist for update metadata.
 When it detects a newer version, the extension displays a **NEW** badge on its
-toolbar icon and provides a link to the GitHub release page.
+toolbar icon, marks **Extension updates** in the popup with a small "new"
+label, and provides a link to the GitHub release page.
 
 This check does not install updates automatically. For an unpacked extension,
 download the updated source, replace the local files, and reload the extension

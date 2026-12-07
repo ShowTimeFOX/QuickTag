@@ -41,7 +41,8 @@ source directory; `manifest.json` contains the shared browser configuration.
 - **Toolbar popup:** Show or hide the tagger across all pages, check the
   ComfyUI connection and available updates, and open the About page. Global
   visibility changes apply immediately without reloading pages. A newer
-  version is indicated by a "NEW" badge.
+  version is indicated by a "NEW" badge on the toolbar icon and a small
+  lowercase "new" pill next to the popup's update card title.
 - **Palette editor:** Edit palette JSON with formatting support, word wrapping,
   or the easier-to-read easyJson format.
 - **Tab strips:** Group and category strips scroll with the mouse wheel or
@@ -173,10 +174,10 @@ if you need help.
 | `pages/docs.html` | Docs page shell; the content comes from `scripts/docs/sections.js`. |
 | `pages/popup.html` | Floating tagger interface template. |
 | `styles/tagger.css` | Shared styles for the tagger and its overlays. |
-| `styles/extension-popup.css` | Toolbar popup styles. |
+| `styles/extension-popup.css` | Toolbar popup styles (including `.new-pill`, the low-profile update marker). |
 | `styles/palette-editor.css` | Palette editor styles. |
 | `styles/about.css` | About page styles and the shared base of the guide pages (colors, brand, buttons, code, footer). |
-| `styles/docs.css` | Docs page layout: sidebar (a scrolling row on narrow screens), sections, Troubleshooting questions, What's New. |
+| `styles/docs.css` | Docs page layout: sidebar (a scrolling row on narrow screens), sections, Troubleshooting questions, What's New, and the low-profile `.docs-new` "new in v…" heading marker. |
 | `styles/theme-dark.css` | Dark mode theme. |
 | `styles/theme-light.css` | Light mode theme. |
 | `styles/theme-femboy.css` | Femboy theme. |

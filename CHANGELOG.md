@@ -54,6 +54,12 @@
 
 ### Changed
 
+- The "new" markers are now small and low-key: the toolbar popup's update
+  marker is a lowercase **new** pill next to "Extension updates" (it was a
+  bold uppercase NEW at the edge of the card), and Docs headings of new
+  features show a lowercase "new in v…" pill instead of a bold badge. Both are
+  10px with a faint accent tint and border. The toolbar icon badge is
+  unchanged.
 - Site profiles: **Add profile for** creates a profile for the current page
   with a chosen scope instead of only one profile per site: **Whole site**
   (every page on the host and port), **Section** (`/posts/…`, the first path
