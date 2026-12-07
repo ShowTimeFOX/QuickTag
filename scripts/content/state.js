@@ -26,6 +26,8 @@ export const state = {
   elementPickerActive: false,
   /** A shortcut recorder (ghost mode, Focus Mode) is waiting for a key. */
   recordingShortcut: false,
+  /** The tag chip context menu (ui/chip-menu.js) is open; it handles Esc itself. */
+  chipMenuOpen: false,
   /** The Focus Mode overlay is open. */
   focusModeActive: false,
 };

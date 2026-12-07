@@ -22,6 +22,8 @@ export const EVENTS = Object.freeze({
   aiSuggestionsChanged: "ai-suggestions-changed",
   /** Video frames, their analysis, or the sampling run changed (content/video-analysis.js). */
   videoFramesChanged: "video-frames-changed",
+  /** A quick tag action finished (content/tag-actions.js); detail: { message, state }. */
+  tagActionDone: "tag-action-done",
 });
 
 const bus = new EventTarget();

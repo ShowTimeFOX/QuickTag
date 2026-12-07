@@ -61,6 +61,14 @@ export const MESSAGE_ACTIONS = Object.freeze({
   fileHubDownload: "file_hub_download",
   fileHubRequestPermission: "file_hub_request_permission",
   fileHubPermissionResult: "file_hub_permission_result",
+  // Background → content: a context menu tag action (`menuItemId`, `selectionText`).
+  tagAction: "tag_action",
+});
+
+// Browser context menu items on selected text (background/context-menus.js).
+export const CONTEXT_MENU_IDS = Object.freeze({
+  quickAdd: "lazymod-quick-add",
+  blacklist: "lazymod-blacklist-tag",
 });
 
 export const THEME_NAMES = Object.freeze(["dark", "light", "femboy", "halloween", "minimalistic", "cyberpunk", "custom"]);

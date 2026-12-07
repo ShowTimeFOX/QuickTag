@@ -35,6 +35,8 @@ import { initWindowControls } from "./ui/window-controls.js";
 import { initGhostMode } from "./ui/ghost-mode.js";
 import { initFocusMode } from "./ui/focus-mode.js";
 import { initVisualEffects } from "./ui/visual-effects.js";
+import { initTagActions } from "./tag-actions.js";
+import { initToast } from "./ui/toast.js";
 
 const PAGE_WATCH_INTERVAL_MS = 1500;
 
@@ -88,6 +90,8 @@ async function main() {
   initThemeControls();
   await initVisualEffects();
   initElementPicker();
+  initToast();
+  initTagActions();
   initWindowControls();
   await initGhostMode();
   await initFocusMode();

@@ -334,7 +334,7 @@ export function toggleFocusMode() {
  * Inside the overlay, keys are handled by the overlay itself either way.
  */
 function handleShortcutKey(event, fromOverlay = false) {
-  if (event.type !== "keydown" || handledEvents.has(event) || event.isComposing || !state.extensionEnabled || state.recordingShortcut || state.elementPickerActive) return;
+  if (event.type !== "keydown" || handledEvents.has(event) || event.isComposing || !state.extensionEnabled || state.recordingShortcut || state.elementPickerActive || state.chipMenuOpen) return;
   if (!fromOverlay && !focus.settings.strictCapture && event.defaultPrevented) return;
   const isToggle = matchesShortcut(event, focus.settings.toggleShortcut);
   const isClose = !isToggle && state.focusModeActive && matchesShortcut(event, focus.settings.closeShortcut);
