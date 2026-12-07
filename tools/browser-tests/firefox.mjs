@@ -16,6 +16,7 @@ import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
 import { runAiImageChecks } from "./ai-image-checks.mjs";
 import { runVideoChecks } from "./video-checks.mjs";
+import { runTagActionChecks } from "./tag-action-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -240,6 +241,9 @@ try {
   await evaluate(popup, PROBES.clickGlobalToggle);
   const shownDisplay = await waitFor(plain, PROBES.hostDisplay, (display) => display === "");
   check("Global toggle on shows tagger again", shownDisplay === "", shownDisplay);
+
+  // Context menu actions and right-click on tag chips (an extension page sends the menu message).
+  await runTagActionChecks({ ...adapters, extensionPage: popup });
 
   await runPermissionPageChecks({
     openPage: (query) => openExtensionPage(`pages/permissions.html?${query}`),

@@ -14,6 +14,7 @@ import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
 import { runAiImageChecks } from "./ai-image-checks.mjs";
 import { runVideoChecks } from "./video-checks.mjs";
+import { runTagActionChecks } from "./tag-action-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -265,6 +266,9 @@ try {
   await evaluate(popup.sessionId, PROBES.clickGlobalToggle);
   const shownDisplay = await waitFor(plain.sessionId, PROBES.hostDisplay, (display) => display === "");
   check("Global toggle on shows tagger again", shownDisplay === "", shownDisplay);
+
+  // Context menu actions and right-click on tag chips (an extension page sends the menu message).
+  await runTagActionChecks({ ...adapters, extensionPage: popup });
 
   // Editor modes
   await runPermissionPageChecks({
