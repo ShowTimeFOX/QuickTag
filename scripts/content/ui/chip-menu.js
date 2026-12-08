@@ -149,8 +149,3 @@ export function openChipMenu(tag, x, y) {
   );
   items.find((item) => !item.disabled)?.focus({ preventScroll: true });
 }
-
-/** Closes the menu if it is open. */
-export function closeChipMenu() {
-  closeMenu?.();
-}

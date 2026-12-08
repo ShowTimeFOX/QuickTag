@@ -101,10 +101,6 @@ export function getTargetImageSource() {
   return linkUrl ? { url: linkUrl, element: null } : null;
 }
 
-export function getTargetImageURL() {
-  return getTargetImageSource()?.url || null;
-}
-
 /** The page video: the profile's video element, or the first <video> inside the matched element (players often wrap it). */
 export function getTargetVideo() {
   const element = findProfileElement("videoSelector");

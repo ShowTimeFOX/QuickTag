@@ -32,8 +32,6 @@ const analysis = {
   /** Default threshold and per-group values (shared/ai-thresholds.js). */
   defaultThreshold: DEFAULT_AI_THRESHOLD,
   groupThresholds: { ...DEFAULT_AI_GROUP_THRESHOLDS },
-  /** The resolved thresholds of the last finished run. */
-  lastThresholds: null,
   status: { message: "", state: "info" },
 };
 
@@ -83,10 +81,6 @@ export function hasSuggestions() {
 /** `{ general, character }`: the threshold each tag group uses in the next analysis. */
 export function getThresholds() {
   return resolveThresholds(analysis.defaultThreshold, analysis.groupThresholds);
-}
-
-export function getLastThresholds() {
-  return analysis.lastThresholds ? { ...analysis.lastThresholds } : null;
 }
 
 /**
@@ -155,7 +149,7 @@ export function beginAnalysisRun({ kind, message, onStop = null }) {
     finish: ({ tags, details = new Map(), message: doneMessage }) => {
       if (!isCurrent()) return;
       end();
-      Object.assign(analysis, { rawTags: tags, details, lastThresholds: thresholds, phase: "done" });
+      Object.assign(analysis, { rawTags: tags, details, phase: "done" });
       setStatus(doneMessage, "success");
     },
     fail: (text) => {
