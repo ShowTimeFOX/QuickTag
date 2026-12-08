@@ -21,8 +21,8 @@
     "default_popup": "pages/extension-popup.html",
     "default_icon": "assets/icon.png"
   },
-  "permissions": ["storage", "activeTab", "alarms", "contextMenus"],
-  "host_permissions": ["<all_urls>", "https://api.github.com/*", "http://127.0.0.1/*", "http://127.0.0.1:7860/*", "http://127.0.0.1:8188/*"],
+  "permissions": ["storage", "alarms", "contextMenus"],
+  "host_permissions": ["<all_urls>", "http://127.0.0.1:8188/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
