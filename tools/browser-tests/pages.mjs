@@ -241,8 +241,8 @@ export function startServer() {
       res.writeHead(200, { "Content-Type": "text/html" });
       return res.end(PAGE("AI image page").replace('src="/img.png"', `src="${imagePage}"`));
     }
-    // Large images for the Focus Mode Fit / 1:1 checks.
-    const svgSize = { "/tall.svg": [300, 3000], "/wide.svg": [3000, 300] }[req.url.split("?")[0]];
+    // Large and small images for the Focus Mode Fit / 1:1 checks.
+    const svgSize = { "/tall.svg": [300, 3000], "/wide.svg": [3000, 300], "/small.svg": [48, 32] }[req.url.split("?")[0]];
     if (svgSize) {
       const [width, height] = svgSize;
       res.writeHead(200, { "Content-Type": "image/svg+xml" });

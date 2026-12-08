@@ -7,9 +7,7 @@
 //   and Settings shows the new defaults.
 // - Customized shortcuts are kept, and an Alt+A chosen after the upgrade
 //   (version 2 saved) stays and still opens Focus Mode.
-// - manifest.json: Firefox add-on id and an HTTPS update_url.
 // Restores the shortcut keys afterwards.
-import { readFileSync } from "node:fs";
 import { ROOT, READY, waitFor } from "./checks.mjs";
 
 const KEYS = { version: "lazymod_shortcut_defaults_version", ghost: "lazymod_ghost_shortcut", focus: "lazymod_focus_settings" };
@@ -61,26 +59,8 @@ async function load({ open, evaluate, origin }, name) {
   return page;
 }
 
-function manifestChecks(check) {
-  const manifest = JSON.parse(readFileSync(new URL("../../manifest.json", import.meta.url), "utf8"));
-  const gecko = manifest.browser_specific_settings?.gecko || {};
-  let updateUrl = null;
-  try {
-    updateUrl = new URL(gecko.update_url);
-  } catch {
-    // Reported below.
-  }
-  check(
-    "Manifest: Firefox gecko id is set and update_url is an HTTPS address of a JSON update manifest",
-    /^[\w.-]+@[\w.-]+$/.test(gecko.id || "") && updateUrl?.protocol === "https:" && /\.json$/.test(updateUrl.pathname) && Boolean(gecko.strict_min_version),
-    { id: gecko.id, update_url: gecko.update_url },
-  );
-  check("Manifest: no browser commands to clash with (shortcuts live in Settings)", !manifest.commands, Object.keys(manifest.commands || {}));
-}
-
 export async function runShortcutChecks(adapters) {
   const { evaluate, check, extensionPage } = adapters;
-  manifestChecks(check);
 
   const helpers = await evaluate(extensionPage, HELPERS);
   check(

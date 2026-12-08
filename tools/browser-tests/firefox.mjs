@@ -20,6 +20,8 @@ import { runTagActionChecks } from "./tag-action-checks.mjs";
 import { runEditorChecks } from "./editor-checks.mjs";
 import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
 import { runShortcutChecks } from "./shortcut-checks.mjs";
+import { runManifestChecks } from "./manifest-checks.mjs";
+import { runFocusStabilityChecks } from "./focus-stability-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -214,9 +216,12 @@ try {
         { type: "wheel", id: "wheel", actions: [{ type: "scroll", x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY }] },
       ]),
   };
-  const adapters = { open: (url) => openTab(url), evaluate, pointer, check, origin };
+  // A fixed viewport size (CSS px), or the window's own size again with null.
+  const setViewport = (context, size) => send("browsingContext.setViewport", { context, viewport: size ? { width: size.width, height: size.height } : null });
+  const adapters = { open: (url) => openTab(url), evaluate, pointer, setViewport, check, origin };
   await runLayoutFixChecks(adapters);
   await runFocusModeChecks(adapters);
+  await runFocusStabilityChecks(adapters);
   await runAssetsChecks(adapters);
   await runPackBrowserChecks(adapters);
   await runSettingsChecks(adapters);
@@ -257,8 +262,11 @@ try {
   // AI thresholds per tag group and the Settings layout (storage is read and restored from the popup page).
   await runAiThresholdChecks({ ...adapters, extensionPage: popup });
 
-  // Default shortcuts, their one-time upgrade, and the Firefox update_url.
+  // Default shortcuts and their one-time upgrade.
   await runShortcutChecks({ ...adapters, extensionPage: popup });
+
+  // manifest.json: minimal permissions (granted as declared), Firefox id and update_url.
+  await runManifestChecks({ ...adapters, extensionPage: popup });
 
   await runPermissionPageChecks({
     openPage: (query) => openExtensionPage(`pages/permissions.html?${query}`),

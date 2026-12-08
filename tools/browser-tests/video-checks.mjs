@@ -76,6 +76,8 @@ const FOCUS_STATE = `(() => {
     title: panel.querySelector(".lazymod-title").textContent,
     media: media ? [...media.classList].filter((name) => name !== "lm-focus-media").join(" ") : "",
     mediaWidth: media ? Math.round(media.getBoundingClientRect().width) : 0,
+    mediaHeight: media ? Math.round(media.getBoundingClientRect().height) : 0,
+    viewportSize: [Math.round(viewport.clientWidth), Math.round(viewport.clientHeight)],
     mediaHidden: media ? media.hidden : true,
     view: tabs.find((tab) => tab.getAttribute("aria-pressed") === "true")?.textContent.trim() || "",
     frameTab: { label: tabs[1]?.textContent.trim(), disabled: tabs[1]?.disabled },
@@ -309,7 +311,7 @@ export async function runVideoChecks(adapters) {
     await sleep(200);
     const videoFit = await evaluate(tagger, FOCUS_STATE);
     check(
-      "Focus Mode video: 1:1 shows the frame at its natural size; the wheel zooms the frame and the video; switching views and the zoom label reset; Fit works on the video",
+      "Focus Mode video: 1:1 shows the frame at its natural size; the wheel zooms the frame and the video; switching views and the zoom label reset; Fit fills the panel with the video",
       frameActual.zoomMode === "actual" &&
         frameActual.zoom === "100%" &&
         frameActual.mediaWidth === SAMPLE_VIDEO.width &&
@@ -320,9 +322,11 @@ export async function runVideoChecks(adapters) {
         zoomPercent(videoZoomed) > 100 &&
         videoBack.zoom === "100%" &&
         videoFit.zoomMode === "fit" &&
-        zoomPercent(videoFit) <= 100 &&
+        videoFit.mediaWidth <= videoFit.viewportSize[0] + 1 &&
+        videoFit.mediaHeight <= videoFit.viewportSize[1] + 1 &&
+        (Math.abs(videoFit.mediaWidth - videoFit.viewportSize[0]) <= 1 || Math.abs(videoFit.mediaHeight - videoFit.viewportSize[1]) <= 1) &&
         videoFit.media === "lm-focus-video",
-      { frameActual: [frameActual.zoom, frameActual.mediaWidth], frameZoomed: [frameZoomed.zoom, frameZoomed.mediaWidth], videoReset: [videoReset.zoom, videoReset.mediaWidth], videoZoomed: videoZoomed.zoom, videoBack: videoBack.zoom, videoFit: [videoFit.zoomMode, videoFit.zoom] },
+      { frameActual: [frameActual.zoom, frameActual.mediaWidth], frameZoomed: [frameZoomed.zoom, frameZoomed.mediaWidth], videoReset: [videoReset.zoom, videoReset.mediaWidth], videoZoomed: videoZoomed.zoom, videoBack: videoBack.zoom, videoFit: [videoFit.zoomMode, videoFit.zoom, videoFit.mediaWidth, videoFit.mediaHeight, videoFit.viewportSize] },
     );
 
     const beforeManual = comfyState.uploads.length;

@@ -286,6 +286,28 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   await evaluate(page, showPageImage("/wide.svg"));
   const wideFit = await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /3000 × 300 px/.test(state.meta));
   check("Focus image: Fit scales a wide image to fit inside its tile", fitsInside(wideFit), wideFit);
+  // A small image: Fit scales it up to fill the tile, 1:1 shows it at 48 px, Fit again fills it.
+  await evaluate(page, showPageImage("/small.svg"));
+  const smallFit = await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /48 × 32 px/.test(state.meta) && state.image.width > 48);
+  const smallFitLabel = (await evaluate(page, ZOOM)).label;
+  await evaluate(page, clickImageZoom("1:1"));
+  const smallActual = await evaluate(page, IMAGE_FIT_STATE);
+  const smallActualLabel = (await evaluate(page, ZOOM)).label;
+  await evaluate(page, clickImageZoom("Fit"));
+  const smallRefit = await evaluate(page, IMAGE_FIT_STATE);
+  const fillsTile = (state) => Math.abs(state.image.width - state.viewport.width) < 2 || Math.abs(state.image.height - state.viewport.height) < 2;
+  check(
+    "Focus image: Fit scales a small image up to fill its tile (above 100%); 1:1 shows it at its natural size; Fit fills it again",
+    fitsInside(smallFit) &&
+      fillsTile(smallFit) &&
+      parseInt(smallFitLabel, 10) > 100 &&
+      smallActual.zoom === "actual" &&
+      Math.abs(smallActual.image.width - 48) < 1 &&
+      smallActualLabel === "100%" &&
+      fitsInside(smallRefit) &&
+      Math.abs(smallRefit.image.width - smallFit.image.width) < 1,
+    { fit: [smallFitLabel, smallFit.image.width, smallFit.viewport.width], actual: [smallActualLabel, smallActual.image.width], refit: smallRefit.image.width },
+  );
   await evaluate(page, showPageImage("/img.png"));
   await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /1 × 1 px/.test(state.meta));
 
