@@ -4,7 +4,8 @@
 //
 // - The media is absolutely positioned and sized from `scale` (displayed px
 //   per media px) and `x/y`.
-// - Fit starts at the scale that fits the viewport (never upscaled); 1:1
+// - Fit starts at the scale that fills the viewport with the whole media:
+//   larger media are scaled down, smaller media up (at most MAX_SCALE); 1:1
 //   starts at the natural size. The mode comes from `getMode()`.
 // - The mouse wheel zooms around the pointer; dragging pans. Wheel events are
 //   only handled inside the viewport (never the page or panel).
@@ -27,7 +28,7 @@ export function createZoomView(viewport, { getMode, onChange = () => {} }) {
 
   function fitScaleFor(spaceWidth, spaceHeight) {
     if (!view.width || !view.height || !spaceWidth || !spaceHeight) return 1;
-    return Math.min(1, spaceWidth / view.width, spaceHeight / view.height);
+    return Math.min(MAX_SCALE, spaceWidth / view.width, spaceHeight / view.height);
   }
   const fitScale = () => fitScaleFor(viewport.clientWidth, viewport.clientHeight);
 

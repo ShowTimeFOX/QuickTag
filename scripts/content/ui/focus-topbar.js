@@ -1,4 +1,7 @@
 // Focus Mode top bar: page info, layout preset, tag counts, live sync, exit.
+// Muting a tag must not move anything: the counts always show both numbers
+// (tabular digits), and "Unapplied changes" keeps its place while Apply to
+// page is shown, only turning visible when there is something to apply.
 import { state } from "../state.js";
 import { on, EVENTS } from "../events.js";
 import { applyToPage, getCounts, hasPageField, isDirty, isLiveSync, loadFromPage, setLiveSync } from "../focus-tags.js";
@@ -45,7 +48,7 @@ export function createFocusTopbar(api) {
     profile.textContent = state.activeSiteKey;
     profile.title = `Active site profile: ${state.activeSiteKey}`;
     const { active, muted } = getCounts();
-    counts.textContent = muted ? `${active} active · ${muted} muted` : `${active} active`;
+    counts.textContent = `${active} active · ${muted} muted`;
     const live = isLiveSync();
     const hasField = hasPageField();
     liveSyncInput.checked = live;
@@ -54,7 +57,8 @@ export function createFocusTopbar(api) {
     applyButton.hidden = live || !hasField;
     reloadButton.hidden = live || !hasField;
     applyButton.disabled = !isDirty();
-    dirtyNote.hidden = live || !isDirty();
+    dirtyNote.hidden = live || !hasField;
+    dirtyNote.classList.toggle("is-clean", !isDirty());
   }
 
   liveSyncInput.addEventListener("change", () => {

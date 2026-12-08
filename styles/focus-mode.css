@@ -347,10 +347,21 @@
   font-size: 11px;
 }
 
+#lm-focus-root .lm-focus-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 #lm-focus-root .lm-focus-dirty {
   color: var(--lm-accent, #7cafff);
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Keeps its place next to Apply to page, so it appears without a shift. */
+#lm-focus-root .lm-focus-dirty.is-clean {
+  visibility: hidden;
 }
 
 #lm-focus-root .lm-focus-topbar-end {
