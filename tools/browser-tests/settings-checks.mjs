@@ -48,7 +48,7 @@ const EFFECTS = `(() => {
   };
 })()`;
 const CLICK_REDUCE = `(() => { ${ROOT}.querySelector("#lm-reduce-effects").click(); return true; })()`;
-const ALT_A = `(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", altKey: true, bubbles: true, cancelable: true, composed: true })); return true; })()`;
+const FOCUS_KEY = `(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, composed: true })); return true; })()`;
 const ESC_FOCUS = `(() => { ${ROOT}.querySelector("#lm-focus-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true, composed: true })); return true; })()`;
 
 export async function runSettingsChecks({ open, evaluate, check, origin }) {
@@ -134,7 +134,7 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
   const effectsBefore = await evaluate(page, EFFECTS);
   await evaluate(page, CLICK_REDUCE);
   const effectsOn = await evaluate(page, EFFECTS);
-  await evaluate(page, ALT_A);
+  await evaluate(page, FOCUS_KEY);
   const effectsFocus = await waitFor(evaluate, page, EFFECTS, (state) => state.focusBlur !== null);
   await evaluate(page, ESC_FOCUS);
   const synced = await waitFor(evaluate, other, EFFECTS, (state) => state.hostClass);

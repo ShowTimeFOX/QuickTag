@@ -17,6 +17,7 @@ import { runVideoChecks } from "./video-checks.mjs";
 import { runTagActionChecks } from "./tag-action-checks.mjs";
 import { runEditorChecks } from "./editor-checks.mjs";
 import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
+import { runShortcutChecks } from "./shortcut-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -280,6 +281,9 @@ try {
 
   // AI thresholds per tag group and the Settings layout (storage is read and restored from the popup page).
   await runAiThresholdChecks({ ...adapters, extensionPage: popup });
+
+  // Default shortcuts, their one-time upgrade, and the Firefox update_url.
+  await runShortcutChecks({ ...adapters, extensionPage: popup });
 
   // Editor modes
   await runPermissionPageChecks({
