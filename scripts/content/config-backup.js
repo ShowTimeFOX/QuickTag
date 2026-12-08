@@ -62,6 +62,7 @@ const VALIDATION_RULES = [
   [STORAGE_KEYS.aiGroupThresholds, isValidGroupThresholds, "The AI thresholds per tag group in this backup are invalid."],
   [STORAGE_KEYS.videoSampleInterval, isValidSampleInterval, "The video sampling interval in this backup is invalid."],
   [STORAGE_KEYS.ghostShortcut, isValidShortcut, "The ghost mode shortcut in this backup is invalid."],
+  [STORAGE_KEYS.shortcutDefaultsVersion, (value) => Number.isInteger(value) && value >= 1, "The shortcut defaults version in this backup is invalid."],
   [
     STORAGE_KEYS.focusSettings,
     (settings) =>

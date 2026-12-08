@@ -73,7 +73,7 @@ export function initFocusSettings({ open, openLayoutDialog, getSettings, saveSet
   $("#lm-focus-reset-shortcuts").addEventListener("click", () =>
     update(
       { toggleShortcut: { ...DEFAULT_FOCUS_SETTINGS.toggleShortcut }, closeShortcut: { ...DEFAULT_FOCUS_SETTINGS.closeShortcut } },
-      "Focus Mode shortcuts reset to Alt + A and Esc.",
+      `Focus Mode shortcuts reset to ${formatShortcut(DEFAULT_FOCUS_SETTINGS.toggleShortcut)} and ${formatShortcut(DEFAULT_FOCUS_SETTINGS.closeShortcut)}.`,
     ),
   );
 

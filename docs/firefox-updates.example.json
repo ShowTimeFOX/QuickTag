@@ -1,0 +1,12 @@
+{
+  "addons": {
+    "quicktag@lazymod.app": {
+      "updates": [
+        {
+          "version": "2.0.0",
+          "update_link": "https://github.com/ShowTimeFOX/QuickTag/releases/download/v2.0.0/quicktag-lazymod-2.0.0.xpi"
+        }
+      ]
+    }
+  }
+}

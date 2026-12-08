@@ -20,6 +20,8 @@ export const STORAGE_KEYS = Object.freeze({
   ghostMode: "lazymod_ghost_mode",
   ghostHoldMode: "lazymod_ghost_hold_mode",
   ghostShortcut: "lazymod_ghost_shortcut",
+  // Which default shortcuts the saved shortcuts were migrated to (SHORTCUT_DEFAULTS_VERSION).
+  shortcutDefaultsVersion: "lazymod_shortcut_defaults_version",
   windowSize: "lazymod_win_size",
   windowPosition: "lazymod_win_pos",
   // The Default AI confidence threshold (groups without their own value use it).
@@ -81,14 +83,33 @@ export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 export const DOCK_EDGES = Object.freeze(["left", "right", "top", "bottom"]);
 export const DEFAULT_DOCK_EDGE = "right";
 export const DEFAULT_WINDOW_POSITION = Object.freeze({ top: "100px", left: "100px" });
-export const DEFAULT_GHOST_SHORTCUT = Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "g" });
+// Default shortcuts avoid keys the browsers and operating systems use:
+// Chrome and Firefox take most Ctrl+Shift+letter keys (Ctrl+Shift+G is Find
+// previous in both); Alt+letter is a page access key in Chrome and opens menus;
+// on macOS, Option+letter types a character (Option+A is "å", "ą" on the
+// Polish Pro layout). Ctrl+Shift+F and Ctrl+Shift+L are free in both
+// browsers on Windows, Linux, and macOS (where they use the Control key, and
+// the browsers use Command).
+export const DEFAULT_GHOST_SHORTCUT = Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "l" });
 
 export const DEFAULT_FOCUS_SETTINGS = Object.freeze({
-  toggleShortcut: Object.freeze({ ctrl: false, alt: true, shift: false, meta: false, key: "a" }),
+  toggleShortcut: Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "f" }),
   closeShortcut: Object.freeze({ ctrl: false, alt: false, shift: false, meta: false, key: "escape" }),
   // false: the page handles keys first (QuickTag skips keys the page already
   // handled). true: QuickTag captures its shortcuts before page handlers.
   strictCapture: false,
+});
+
+/**
+ * Version 2 (QuickTag 2.0.0) replaced the defaults of version 1: ghost mode
+ * Ctrl+Shift+G and the Focus Mode toggle Alt+A. A saved shortcut equal to an
+ * old default is moved to the new default once (`migrateShortcutDefaults`);
+ * any other saved shortcut is kept.
+ */
+export const SHORTCUT_DEFAULTS_VERSION = 2;
+export const LEGACY_DEFAULT_SHORTCUTS = Object.freeze({
+  ghost: Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "g" }),
+  focusToggle: Object.freeze({ ctrl: false, alt: true, shift: false, meta: false, key: "a" }),
 });
 
 export const DEFAULT_FOCUS_PREFS = Object.freeze({

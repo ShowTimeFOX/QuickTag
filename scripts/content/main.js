@@ -1,7 +1,7 @@
 // Content-script entry module, loaded by scripts/content.js.
 //
 // Startup order matters:
-//   1. Load saved state (visibility, profiles, theme, palettes).
+//   1. Load saved state (default shortcut upgrade, visibility, profiles, theme, palettes).
 //   2. Create the hidden host and mount styles + template into the Shadow DOM.
 //   3. Restore this page's window layout.
 //   4. Wire every feature module.
@@ -37,6 +37,7 @@ import { initFocusMode } from "./ui/focus-mode.js";
 import { initVisualEffects } from "./ui/visual-effects.js";
 import { initTagActions } from "./tag-actions.js";
 import { initToast } from "./ui/toast.js";
+import { upgradeShortcutDefaults } from "./shortcut-defaults.js";
 
 const PAGE_WATCH_INTERVAL_MS = 1500;
 
@@ -50,7 +51,8 @@ function watchPageChanges() {
 }
 
 async function main() {
-  // 1. Saved state
+  // 1. Saved state (old default shortcuts are moved to the new ones first)
+  await upgradeShortcutDefaults();
   await initGlobalVisibility();
   captureBodyMargins();
   await loadSiteProfileState();

@@ -2,7 +2,7 @@
 //
 // - Panels (top bar, image, tags, palette) are placed on a CSS grid described
 //   by the layout JSON (shared/focus-layout.js, `lazymod_focus_layout`).
-// - Shortcuts (default Alt+A toggle, Esc close) and their capture priority
+// - Shortcuts (default Ctrl+Shift+F toggle, Esc close) and their capture priority
 //   come from `lazymod_focus_settings`; view preferences from
 //   `lazymod_focus_prefs`.
 // - The close shortcut first dismisses the topmost open menu or dialog
@@ -231,7 +231,7 @@ function syncTheme() {
 function isolateKeyboard(event) {
   // Keys typed inside Focus Mode never reach page shortcuts (bubble phase).
   // Only keydown runs shortcuts: opening Focus Mode moves focus into the
-  // overlay, so the keyup of the same Alt+A press (or Esc) lands here and
+  // overlay, so the keyup of the same toggle press (or Esc) lands here and
   // must not toggle again.
   if (event.type === "keydown") handleShortcutKey(event, true);
   event.stopPropagation();
