@@ -75,7 +75,7 @@ scripts/
       ai-settings.js    AI confidence thresholds: Default + one row per tag group (Settings › AI suggestions)
       video-settings.js video sampling interval (Settings)
       focus-video.js    Focus Mode video and single-frame views, playback controls, frame strip (gets a `stage` from focus-image.js)
-      zoom-view.js      pan/zoom (Fit, 1:1, wheel, drag) for one media element; Focus preview for image, video, and frames
+      zoom-view.js      pan/zoom (Fit fills the viewport, up or down; 1:1; wheel; drag) for one media element; Focus preview for image, video, and frames
   background.js         background entry (registers listeners synchronously)
   background/           messages.js, updates.js, comfyui.js, file-hub.js (all File Hub network requests),
                         context-menus.js ("Add to my palette" / "Blacklist tag" on selected text; forwards to the tab)
@@ -146,6 +146,13 @@ docs/                   project documents that are not part of the extension (v1
 - Log prefix: `LOG_PREFIX` (`[QuickTag]`).
 - DOM ids/classes in the tagger use `lm-` / `lazymod-` prefixes.
 - ComfyUI URL is `COMFYUI_BASE_URL`; changing it also requires `host_permissions`.
+- Permissions stay minimal: `storage`, `alarms`, `contextMenus`, host
+  `<all_urls>` and the ComfyUI origin (see `PROJECT.md` → Permissions). A
+  feature that needs another permission must justify it in `PROJECT.md` and
+  update `tools/browser-tests/manifest-checks.mjs`.
+- Focus Mode state changes (mute, dirty, counts) must not move the layout:
+  reserve space (fixed text, `visibility`) instead of adding or removing
+  elements in the top bar or changing chip/badge sizes.
 - `chrome.permissions.request()` only works in an extension page during a
   user click (not in content scripts or the background); File Hub opens
   `pages/permissions.html` for that.

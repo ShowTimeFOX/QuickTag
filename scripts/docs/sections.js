@@ -231,7 +231,7 @@ export const DOCS_SECTIONS = [
       },
       {
         list: [
-          "**Image**: scroll to zoom, drag to move. Double-click, **Fit**, or **1:1** resets the view.",
+          "**Image**: scroll to zoom, drag to move. **Fit** shows the whole image as large as the panel allows (small images get bigger too), **1:1** shows its real size, and a double-click resets the view.",
           "**Tags**: click a tag to **mute** it (it leaves the page but stays in your list), click again to bring it back, or `×` to remove it. Type in the box to add tags.",
           "**Sort, Deduplicate, Copy, Clear** sit next to the \"Tags\" heading. **Raw text** lets you edit the tags as plain text.",
           "**Live sync** keeps the page's tag field up to date as you work. Turn it off to apply changes yourself with **Apply to page**.",

@@ -80,6 +80,11 @@
 
 ### Changed
 
+- Fewer permissions: `activeTab` is gone (QuickTag already reaches pages
+  through its host access), and the host permissions are now only
+  `<all_urls>` and the ComfyUI address `http://127.0.0.1:8188/*`. The
+  entries for every port on 127.0.0.1, port 7860, and `api.github.com` were
+  covered by `<all_urls>` or unused.
 - New default shortcuts that do not clash with browser or system shortcuts:
   Focus Mode **Ctrl+Shift+F** (was `Alt+A`, a browser access key and a
   typed character with Option on macOS) and ghost mode **Ctrl+Shift+L** (was
@@ -154,6 +159,17 @@
   NetworkError when attempting to fetch resource" for `http://` images. The
   default Firefox extension CSP upgraded the background request to
   `https://`; the manifest now sets the extension page CSP explicitly.
+- Focus Mode: muting or unmuting a tag no longer shifts the layout on
+  smaller screens. The tag count grew from "3 active" to "3 active · 1
+  muted", moving the top bar controls, and with Live sync off the
+  "Unapplied changes" note could wrap the top bar onto a second line and push
+  every panel down. The count now always shows both numbers ("3 active · 0
+  muted", tabular digits), and the note keeps its place next to **Apply to
+  page**, becoming visible only when there are changes to apply.
+- Focus Mode preview: **Fit** now works for images smaller than the panel.
+  Fit never scaled up, so a small image stayed at 100% and Fit looked like it
+  did nothing; it now scales the image (and a small video or frame) up to
+  fill the panel, at most 800%. **1:1** still shows the natural size.
 
 ## [1.2.0] - 2026-11-27
 

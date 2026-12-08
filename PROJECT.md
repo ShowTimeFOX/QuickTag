@@ -98,6 +98,29 @@ source directory; `manifest.json` contains the shared browser configuration.
   [ComfyUI-WD14-Tagger](https://github.com/pythongosssss/ComfyUI-WD14-Tagger)
   custom node installed.
 
+## Permissions
+
+`manifest.json` declares only what runtime features use
+(`tools/browser-tests/manifest-checks.mjs` checks the exact lists, that each
+API is used, and that no code calls an API needing an undeclared permission):
+
+- `storage`: every saved setting (`chrome.storage.local`).
+- `alarms`: the six-hour update check (`background/updates.js`).
+- `contextMenus`: the selected-text menu items (`background/context-menus.js`).
+- Host `<all_urls>`: the content script runs on every page; the background
+  fetches page images for AI analysis without CORS, the update Gist
+  (`api.github.com`), and File Hub packages (any `downloadUrl` host); Firefox
+  users can withhold it, in which case File Hub asks again through
+  `pages/permissions.html`.
+- Host `http://127.0.0.1:8188/*` (`COMFYUI_BASE_URL`): ComfyUI, from the
+  background and the toolbar popup. Listed separately so Firefox users can
+  keep ComfyUI while withholding all-sites access.
+
+Not needed: `activeTab` (host access already covers the active tab),
+`tabs` (no code reads a tab's URL or title; `tabs.query`, `tabs.create`,
+and `tabs.sendMessage` work without it), `scripting`, `downloads`
+(downloads use `<a download>`).
+
 ## Load for development
 
 There is no package manager or build step. Load the repository root directly
@@ -429,7 +452,8 @@ if you need help.
 - **Focus Mode preview** (`ui/focus-image.js`). Image, video, and a
   selected video frame share one viewport and one pan/zoom model
   (`ui/zoom-view.js`): the media element is absolutely positioned and sized
-  from a scale; Fit (never upscaled) or 1:1 is the `imageZoom` pref; the
+  from a scale; Fit (the whole media in the viewport, scaled down or up to
+  at most 8×) or 1:1 is the `imageZoom` pref; the
   wheel zooms around the pointer, dragging pans (clamped), and the zoom
   label or a double-click resets. The panel hands the video view a `stage`
   (`show(media, width, height)`, `setSize`, `setMessage`); media shown
@@ -551,6 +575,11 @@ if you need help.
   memory only. The page's tag field always holds the active tags in list
   order; with live sync on, changes are written immediately and page edits
   are merged back through `tagsChanged`.
+- Muting must not move the Focus Mode layout (`ui/focus-topbar.js`): the
+  count always reads "N active · M muted" with tabular digits, and
+  "Unapplied changes" is laid out whenever **Apply to page** is shown and
+  only hidden with `visibility` (`.is-clean`) while nothing is dirty. Palette
+  chips and badges keep their size in every state.
 - **Assets (File Hub).** The catalogue (`GET api/v1/packages?app=quicktag`)
   is requested only when the Assets tab is first opened or **Refresh** is
   selected, never at page load. All File Hub requests run in the background

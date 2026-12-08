@@ -244,9 +244,11 @@ mode button in the tagger header, or select **Open** under **Settings › Focus
 Mode**, to open a full-screen workspace:
 
 - **Top bar:** the page host and site profile, the layout preset, the number
-  of active and muted tags, the **Live sync** switch, and **Exit**.
-- **Image:** the page image found by the site profile, fitted to the panel or
-  at 1:1, with its dimensions. Scroll to zoom around the pointer and drag to
+  of active and muted tags, the **Live sync** switch, and **Exit**. Muting a
+  tag does not move anything on the screen.
+- **Image:** the page image found by the site profile, fitted to the panel
+  (images smaller than the panel are scaled up to fill it) or at 1:1, with
+  its dimensions. Scroll to zoom around the pointer and drag to
   move the image; double-click, the zoom percentage, **Fit**, or **1:1** reset
   the view. When AI would analyze a video, this panel shows the **Video**
   instead, with **Play**/**Pause**, **Stop** (back to the start), a seek bar,
@@ -374,6 +376,18 @@ where to allow access manually.
 - Optional: ComfyUI running locally at `http://127.0.0.1:8188`, with the
   [ComfyUI-WD14-Tagger](https://github.com/pythongosssss/ComfyUI-WD14-Tagger)
   custom node installed.
+
+## Permissions
+
+QuickTag asks only for what its features use:
+
+| Permission | Why |
+|---|---|
+| `storage` | Saves palettes, site profiles, settings, and layouts in the browser. |
+| `alarms` | Checks for updates every six hours. |
+| `contextMenus` | **Add to my palette** and **Blacklist tag** on selected text. |
+| Access to all websites (`<all_urls>`) | Shows the tagger on the pages you tag, fetches the page image for AI analysis (image hosts rarely allow other sites to read their images), checks the update Gist, and downloads File Hub packs. |
+| `http://127.0.0.1:8188/*` | Talks to ComfyUI on your computer. It is listed on its own so AI analysis keeps working if you turn off access to all websites in Firefox. |
 
 ## Install
 
