@@ -19,7 +19,7 @@ ComfyUI installation with the WD14 Tagger node.
 - Add or remove tags individually or in batches, and search with fuzzy matching.
 - Find any installed tag pack by name, group, category, or tag from the pack
   selector, and uninstall packs with Undo.
-- Open Focus Mode (`Alt+A`) for a full-screen workspace with the page image,
+- Open Focus Mode (`Ctrl+Shift+F`) for a full-screen workspace with the page image,
   the tag list, and the palette side by side.
 - Browse and install community tag packs from
   [File Hub](https://showtimefox-file-hub.pages.dev/) in the **Assets** tab.
@@ -239,7 +239,7 @@ from its card in the **Assets** tab, which then offers **Install** again.
 
 ## Focus Mode
 
-Press `Alt+A` on any page, select the Focus Mode button next to the ghost
+Press `Ctrl+Shift+F` on any page, select the Focus Mode button next to the ghost
 mode button in the tagger header, or select **Open** under **Settings › Focus
 Mode**, to open a full-screen workspace:
 
@@ -283,7 +283,14 @@ made on the page appear in Focus Mode. With it off, use **Apply to page** and
 be changed in **Settings › Focus Mode**. By default the page handles keys
 first, and QuickTag skips a shortcut the page already uses; turn on **Strict
 shortcut capture** to let QuickTag handle its shortcuts before the page.
-On macOS, `Option+A` works for the default `Alt+A`.
+The default shortcuts are `Ctrl+Shift+F` (Focus Mode) and `Ctrl+Shift+L`
+(ghost mode); on macOS they use the Control key, which the browser's own
+shortcuts (Command) leave free. Versions before 2.0.0 used `Alt+A` and
+`Ctrl+Shift+G`, which clash with browser access keys, macOS Option+A, and Find
+previous; saved shortcuts still equal to those old defaults switch to the new
+ones once, and shortcuts you changed are kept. Another extension can use the
+same keys (for example, a password manager on `Ctrl+Shift+L`); change the
+shortcut in Settings if one does.
 
 **Focus Mode scale** (Settings › Focus Mode) follows **Window scale** by
 default; turn off **Match window scale** to give Focus Mode its own size.
@@ -407,7 +414,9 @@ label, and provides a link to the GitHub release page.
 
 This check does not install updates automatically. For an unpacked extension,
 download the updated source, replace the local files, and reload the extension
-from the browser's extensions page. The release page and its files must be
+from the browser's extensions page. A signed Firefox package (`.xpi`)
+installed from a GitHub release updates itself: Firefox reads the
+`update_url` in `manifest.json` (`firefox-updates.json` in the same Gist). The release page and its files must be
 accessible to your GitHub account.
 
 ## Project notes

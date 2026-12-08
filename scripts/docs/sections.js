@@ -36,13 +36,14 @@ export const RELEASES = [
     highlights: [
       "**AI suggestions for videos**: QuickTag picks frames from the video by itself (one every 10 seconds unless you change it) and combines what it finds. In Focus Mode you can step through the video, add frames, and remove the ones you don't want.",
       "**Site profiles** for part of a site: give a section, pages like this one, or a single page its own profile when its layout differs. The more specific profile always wins, and picks never change other sites.",
+      "**New shortcuts** that don't clash with your browser: `Ctrl+Shift+F` opens Focus Mode and `Ctrl+Shift+L` switches Ghost Mode. If you kept the old ones, they change by themselves; shortcuts you picked yourself stay.",
     ],
   },
   {
     version: "1.2.0",
     label: "November 2026",
     highlights: [
-      "**Focus Mode** (`Alt+A`): a full-screen workspace with the image, your tags, and the palette side by side. Mute tags without deleting them, sort and clean up the list, and arrange the panels the way you like.",
+      "**Focus Mode** (`Ctrl+Shift+F`): a full-screen workspace with the image, your tags, and the palette side by side. Mute tags without deleting them, sort and clean up the list, and arrange the panels the way you like.",
       "**Assets tab**: browse and install community tag packs from File Hub in one click, preview what's inside first, and get updates when a newer version is published.",
       "**Pack switcher**: one searchable list of all your packs. Type a pack name or any tag inside a pack to find it, and uninstall packs with Undo. Or scroll the mouse wheel over it to flip through packs without opening the list (you can turn this off in Settings).",
       "**AI suggestions in the palette**: the AI button puts suggested tags in an \"AI\" group at the start of your groups, in the tagger and in Focus Mode.",
@@ -222,11 +223,11 @@ export const DOCS_SECTIONS = [
       },
       { heading: "Ghost Mode" },
       {
-        p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+G`. In **Settings › Window & controls › Ghost mode** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
+        p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+L`. In **Settings › Window & controls › Ghost mode** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
       },
       { heading: "Focus Mode", since: "1.2.0" },
       {
-        p: "Press `Alt+A` (`Option+A` on a Mac) or click the **Focus Mode** button next to the ghost button. You get the page image, your tag list, and the palette side by side. `Esc` closes an open menu first, then Focus Mode.",
+        p: "Press `Ctrl+Shift+F` (Control, not Command, on a Mac) or click the **Focus Mode** button next to the ghost button. You get the page image, your tag list, and the palette side by side. `Esc` closes an open menu first, then Focus Mode.",
       },
       {
         list: [

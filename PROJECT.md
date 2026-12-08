@@ -51,7 +51,7 @@ source directory; `manifest.json` contains the shared browser configuration.
   opens in a tab next to the current one.
 - **Tab strips:** Group and category strips scroll with the mouse wheel or
   with arrow buttons that appear when the strip overflows.
-- **Focus Mode:** `Alt+A` opens a full-screen workspace with the page image
+- **Focus Mode:** `Ctrl+Shift+F` opens a full-screen workspace with the page image
   (fit or 1:1), a tag list with mutable badges, a Raw text view, sorting,
   deduplication, copy, and clear, and a full-height palette. The page's tag
   field follows live (two-way) unless Live sync is off. `Esc` closes menus and
@@ -160,11 +160,11 @@ if you need help.
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), `ai-thresholds.js` (AI tag groups, threshold defaults, fallback, and validation), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js` (shortcut matching, formatting, and the default-shortcut upgrade), `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), `ai-thresholds.js` (AI tag groups, threshold defaults, fallback, and validation), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
 | `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads), `context-menus.js` (the "Add to my palette" and "Blacklist tag" menu items on selected text). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
-| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI), `tag-actions.js` (context menu tag actions on the page, and the blacklist and quick-add actions the chip menu calls; no DOM). |
+| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `shortcut-defaults.js` (startup upgrade of saved shortcuts that equal old defaults), `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI), `tag-actions.js` (context menu tag actions on the page, and the blacklist and quick-add actions the chip menu calls; no DOM). |
 | `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js` (tag chips; right-click opens the chip menu), `chip-menu.js` (QuickTag's right-click menu on a tag chip: Blacklist tag, Add to my palette), `toast.js` (page toast for quick tag actions), `ai-settings.js` (Default and per-group AI thresholds; builds one row per `AI_TAG_GROUPS` entry), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
 | `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
@@ -315,6 +315,18 @@ if you need help.
   auto-repeat (`event.repeat`): opening Focus Mode moves focus into the
   overlay, so the `keyup` of the same press arrives there and must not toggle
   again.
+- Default shortcuts (`shared/constants.js`): Focus Mode `Ctrl+Shift+F`, close
+  `Esc`, ghost mode `Ctrl+Shift+L`. Defaults must not clash with browser or
+  OS shortcuts in Chrome or Firefox on Windows, Linux, or macOS (macOS
+  browsers use Command, so Control combinations are free there; Alt/Option
+  letters type characters or open menus). Version 1 defaults (`Alt+A`,
+  `Ctrl+Shift+G`) are in `LEGACY_DEFAULT_SHORTCUTS`. At startup,
+  `content/shortcut-defaults.js` calls `migrateShortcutDefaults`
+  (`shared/shortcuts.js`) once per `SHORTCUT_DEFAULTS_VERSION`, saved in
+  `lazymod_shortcut_defaults_version`: a saved shortcut equal to an old
+  default moves to the new default; any other saved shortcut is kept, and
+  so is a shortcut chosen after the upgrade. Changing a default later means
+  adding the old value to `LEGACY_DEFAULT_SHORTCUTS` and raising the version.
 - **Site profiles** (`content/site-profiles.js`, matching in
   `shared/site-configs.js`). Profiles are checked in their saved order and the
   first matching pattern wins; `.*` is only the fallback and is always listed
@@ -709,6 +721,16 @@ development; the next version is listed as `[x.y.z] - Unreleased` in
 changelog entry, publish the GitHub release, and only then update `version`
 in the Gist's `update.json`. If the Gist is updated first, installed copies
 show a "NEW" badge that links to a release that does not exist yet.
+
+Firefox self-distributed updates: `browser_specific_settings.gecko` sets the
+add-on `id` (`quicktag@lazymod.app`) and `update_url`, which points to
+`firefox-updates.json` in the same Gist (HTTPS). Firefox reads it only for a
+signed `.xpi` installed outside addons.mozilla.org (a temporary add-on from
+`about:debugging` ignores it). The file uses Firefox's update manifest format;
+`docs/firefox-updates.example.json` is a template. When releasing, attach the
+signed `.xpi` to the GitHub release, then add the version and its
+`update_link` (HTTPS) to `firefox-updates.json` together with `update.json`.
+Keep the `id` stable: Firefox treats a new id as a different add-on.
 
 ## Validation
 

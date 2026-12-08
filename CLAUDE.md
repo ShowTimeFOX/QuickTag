@@ -51,6 +51,7 @@ scripts/
     events.js           event bus: tagsChanged, extensionHidden, siteProfilesChanged, blacklistChanged
     page.js             host-page DOM: tag field, selectors, body margins
     site-profiles.js, palettes.js, fuzzy-search.js, config-backup.js, visibility.js, messaging.js
+    shortcut-defaults.js  startup step: saved shortcuts equal to old defaults → new defaults, once — no DOM
     focus-tags.js       Focus Mode tag model (active/muted, sort, page sync) — no DOM
     file-hub.js         File Hub install records (Assets tab) — no DOM
     pack-manager.js     uninstall/undo and installed-pack search — no DOM
@@ -134,6 +135,14 @@ docs/                   project documents that are not part of the extension (v1
   after the sender's tab. A new editor mode is a module in `scripts/editor/`
   that uses the shared `editor-session.js` (don't add a separate save or
   dirty-state flow).
+- Default shortcuts must not clash with Chrome, Firefox, or OS shortcuts on
+  Windows, Linux, or macOS (no Alt/Option + letter, no browser Ctrl+Shift
+  combos). Changing a default: add the old one to `LEGACY_DEFAULT_SHORTCUTS`
+  and raise `SHORTCUT_DEFAULTS_VERSION` (`shared/constants.js`) so saved old
+  defaults move once; never overwrite a customized shortcut.
+- Firefox `browser_specific_settings.gecko`: keep `id` stable; `update_url`
+  must stay HTTPS (`firefox-updates.json` in the update Gist; template in
+  `docs/firefox-updates.example.json`).
 - Log prefix: `LOG_PREFIX` (`[QuickTag]`).
 - DOM ids/classes in the tagger use `lm-` / `lazymod-` prefixes.
 - ComfyUI URL is `COMFYUI_BASE_URL`; changing it also requires `host_permissions`.

@@ -2,6 +2,11 @@
 
 ### Added
 
+- Firefox automatic updates for a signed `.xpi` installed from a GitHub
+  release: `browser_specific_settings.gecko.update_url` points to
+  `firefox-updates.json` in the update Gist (HTTPS, Firefox update manifest
+  format; template in `docs/firefox-updates.example.json`). The add-on id
+  stays `quicktag@lazymod.app`.
 - AI confidence thresholds per tag group (**Settings › AI suggestions ›
   Confidence thresholds**): **Default**, plus **General** and **Character**,
   the two tag groups of the WD14 tagger, each sent to its own tagger input.
@@ -75,6 +80,15 @@
 
 ### Changed
 
+- New default shortcuts that do not clash with browser or system shortcuts:
+  Focus Mode **Ctrl+Shift+F** (was `Alt+A`, a browser access key and a
+  typed character with Option on macOS) and ghost mode **Ctrl+Shift+L** (was
+  `Ctrl+Shift+G`, Find previous in Chrome and Firefox). `Esc` still closes
+  Focus Mode. On macOS the defaults use Control, which the browsers' Command
+  shortcuts leave free. Saved shortcuts that still equal the old defaults
+  switch to the new ones once (`lazymod_shortcut_defaults_version`, included
+  in configuration backups and validated on import); customized shortcuts,
+  strict capture, and a shortcut chosen again after the update are kept.
 - Settings is reorganized into sections with labeled groups:
   **Current page profile** (Page elements, Profiles), **AI suggestions**
   (Confidence thresholds, Video, AI tag blacklist), **Appearance** (theme,
