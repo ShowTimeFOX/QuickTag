@@ -63,6 +63,7 @@ scripts/
     video-frames.js     open a sampling source (hidden copy or page video), seek, capture frames to JPEG — no UI
     ui/                 Shadow-DOM interface components (shell, theme, tabs, palette-panel, ai-settings, ...)
       dom.js            el()/icon()/button() — the safe way to build UI from JS
+      palette-search.js search session (query, highlight, ↑/↓/Enter/Escape, type-to-search) shared by the tagger and Focus Mode palettes
       shortcut-recorder.js  reusable "press a shortcut" buttons
       focus-mode.js     Focus Mode controller; focus-*.js are its panels (they get an `api`, never import it)
       focus-layout-editor.js  Customize: move/resize panels, save as new layout
@@ -90,9 +91,13 @@ scripts/
   editor/               editor page (pages/palette-editor.html): editor-session.js = shared lifecycle
                         (saved text, dirty, status, Save/Revert), palette-mode.js (JSON/easyJson, Save as
                         new palette), settings-modes.js (site profiles, AI blacklist), code-editor.js, easy-json.js
-  docs/                 Docs page content (sections.js: plain data, user language) and render.js
+  docs/                 Docs page content (sections.js: plain data, user language), render.js, and
+                        version.js (About/Docs badge: newest RELEASES entry while ahead of the manifest)
+                        ({ demo } blocks: clips listed in DOC_DEMOS, from assets/docs/ only)
   extension-popup.js, palette-editor.js, about-page.js, docs-page.js, permissions-page.js   page entry modules (<script type="module">)
 docs/                   project documents that are not part of the extension (v1.2.0-todo.html checklist)
+assets/about/, assets/docs/  About dock preview and Docs demo clips, recorded by tools/docs-media/capture.mjs
+                        (never hand-edited; recapture after visible UI changes)
 ```
 
 - Feature modules talk through `state.js` and `events.js` instead of importing

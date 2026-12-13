@@ -78,8 +78,43 @@
   shows a live preview of the page's player, with a short note in the panel
   header, and the controls drive the page's player.
 
+- About page: "by ShowTimeFox" next to the name, linking to the project
+  website (opens in a new tab), and a preview of the tagger window next to
+  the title, cut at about half its height with a soft fade at the bottom. On
+  narrow windows the preview moves below the text. The preview is larger
+  (up to 500px wide) and lines up with the title, text, and buttons. The
+  "Need a hand?" section has a support email link
+  (`techfox.support@proton.me`); the address appears only on the About page.
+- The About and Docs version badges show the version being developed
+  (v2.0.0, "In development" in the tooltip) while `manifest.json` still has
+  the last release; after the release they show the installed version.
+- Docs: short looping demo clips (muted, no sound) beside the palette search,
+  Ghost Mode, and Focus Mode descriptions. A clip plays only while it is on
+  screen; with "reduce motion" turned on in the system it shows a still
+  picture with a play button. New Docs content for v2.0.0: Settings at a
+  glance, how to stay up to date (including Firefox self-updates), Focus Mode
+  search and video, and Troubleshooting answers for images AI cannot get and
+  for the changed default shortcuts. What's New lists every v2.0.0
+  highlight.
+- `tools/docs-media/capture.mjs` records the About preview and the Docs clips
+  from the real extension in headless Chrome (WebM encoded in the browser, no
+  extra tools needed).
+
 ### Changed
 
+- `README.md`: the "Work in progress" note is replaced by a short status
+  note that QuickTag LazyMod is actively maintained.
+- Focus Mode palette search now works exactly like the tagger's: both use
+  one shared search session (`ui/palette-search.js`). The first result is
+  highlighted, the arrow keys move the highlight, `Enter` adds the
+  highlighted tag (or switches a muted one back on), and `Esc` clears the
+  search before it closes Focus Mode. Typing anywhere in Focus Mode outside
+  a text field starts a search, as typing on the page does for the tagger
+  (a close shortcut set to a single key still closes). Typing also searches
+  when keyboard focus has left the overlay, for example after clicking a tag
+  badge that is then redrawn. The AI button clears
+  the search in both palettes. In both palettes, a search of only spaces now
+  shows the palette instead of "No matching tags found".
 - Fewer permissions: `activeTab` is gone (QuickTag already reaches pages
   through its host access), and the host permissions are now only
   `<all_urls>` and the ComfyUI address `http://127.0.0.1:8188/*`. The

@@ -5,9 +5,8 @@ tagger in Chrome and Firefox. It includes editable tag palettes, page-specific
 profiles, interface customization, and optional image analysis through a local
 ComfyUI installation with the WD14 Tagger node.
 
-> **Work in progress:** QuickTag LazyMod is actively being developed. Some
-> features or interface elements may be incomplete or may not work as expected.
-> Please save your work regularly and report issues with steps to reproduce them.
+> **Status:** QuickTag LazyMod is actively maintained. Report bugs and ideas in
+> [GitHub Issues](https://github.com/ShowTimeFOX/QuickTag/issues).
 
 ## Features
 
@@ -276,12 +275,18 @@ Mode**, to open a full-screen workspace:
   the image analysis; its suggestions are the "AI" group at the start of the
   groups (shared with the tagger). Clicking a tag adds it or removes it;
   **+ All** adds every visible tag, or removes them when all are active.
+  Search works exactly like in the tagger: the same fuzzy results in the same
+  order, the first one highlighted, the arrow keys to move, `Enter` to add
+  the highlighted tag (a muted tag is switched back on), and `Esc` to clear
+  the search. You can also just start typing anywhere in Focus Mode outside
+  a text field.
 
 With **Live sync** on, the page's tag field follows every change, and edits
 made on the page appear in Focus Mode. With it off, use **Apply to page** and
 **Reload from page**. Muted tags are kept only until the page is reloaded.
 
-`Esc` closes an open menu or dialog first, then Focus Mode. Both shortcuts can
+`Esc` closes an open menu or dialog first, then clears a palette search, then
+closes Focus Mode. Both shortcuts can
 be changed in **Settings › Focus Mode**. By default the page handles keys
 first, and QuickTag skips a shortcut the page already uses; turn on **Strict
 shortcut capture** to let QuickTag handle its shortcuts before the page.
@@ -451,7 +456,10 @@ require a JavaScript package manager or build step. See
 - `pages/` contains the extension pages and the tagger interface template.
 - `styles/` is the stylesheet catalog, including `tagger.css`, page styles, and
   themes.
-- `data/` contains built-in palette data; `assets/` contains extension images.
+- `data/` contains built-in palette data; `assets/` contains extension images,
+  the About page preview, and the Docs demo clips (`assets/docs/`).
+  `node tools/docs-media/capture.mjs` records the preview and clips again
+  from the real extension in headless Chrome.
 
 The toolbar popup's **Global visibility** toggle immediately shows or hides
 QuickTag across all open pages without reloading them. Newly opened pages use
