@@ -165,18 +165,29 @@ h1 span {
   -webkit-line-clamp: 3;
 }
 
-.update-indicator {
-  padding: 3px 6px;
-  border: 1px solid rgba(255, 167, 114, 0.42);
-  border-radius: 99px;
-  background: rgba(233, 121, 67, 0.16);
-  color: #ffb27f;
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.05em;
+.update-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.update-indicator[hidden] {
+/* Low-profile "new" marker: lowercase, 10px, a faint accent tint. */
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 15px;
+  padding: 0 5px;
+  border: 1px solid rgba(159, 197, 255, 0.22);
+  border-radius: 99px;
+  background: rgba(107, 165, 245, 0.08);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.new-pill[hidden] {
   display: none;
 }
 

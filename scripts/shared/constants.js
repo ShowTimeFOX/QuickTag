@@ -20,9 +20,16 @@ export const STORAGE_KEYS = Object.freeze({
   ghostMode: "lazymod_ghost_mode",
   ghostHoldMode: "lazymod_ghost_hold_mode",
   ghostShortcut: "lazymod_ghost_shortcut",
+  // Which default shortcuts the saved shortcuts were migrated to (SHORTCUT_DEFAULTS_VERSION).
+  shortcutDefaultsVersion: "lazymod_shortcut_defaults_version",
   windowSize: "lazymod_win_size",
   windowPosition: "lazymod_win_pos",
+  // The Default AI confidence threshold (groups without their own value use it).
   aiThreshold: "lazymod_ai_threshold",
+  // Thresholds per AI tag group: { general?, character? } (shared/ai-thresholds.js).
+  aiGroupThresholds: "lazymod_ai_group_thresholds",
+  // Seconds between video frames sampled for AI analysis (a profile can override it).
+  videoSampleInterval: "lazymod_video_sample_interval",
   // Focus Mode: shortcuts + capture priority, layout JSON, and view preferences.
   focusSettings: "lazymod_focus_settings",
   focusLayout: "lazymod_focus_layout",
@@ -52,13 +59,20 @@ export const MESSAGE_ACTIONS = Object.freeze({
   analyzeImage: "analyze_image",
   analysisProgress: "analysis_progress",
   openAboutPage: "open_about_page",
-  openPaletteEditor: "open_palette_editor",
-  openSiteConfigEditor: "open_site_config_editor",
-  openAiBlacklistEditor: "open_ai_blacklist_editor",
+  // `{ mode, packId }`: one of EDITOR_MODES (shared/editor-pages.js).
+  openEditor: "open_editor",
   fileHubCatalogue: "file_hub_catalogue",
   fileHubDownload: "file_hub_download",
   fileHubRequestPermission: "file_hub_request_permission",
   fileHubPermissionResult: "file_hub_permission_result",
+  // Background → content: a context menu tag action (`menuItemId`, `selectionText`).
+  tagAction: "tag_action",
+});
+
+// Browser context menu items on selected text (background/context-menus.js).
+export const CONTEXT_MENU_IDS = Object.freeze({
+  quickAdd: "lazymod-quick-add",
+  blacklist: "lazymod-blacklist-tag",
 });
 
 export const THEME_NAMES = Object.freeze(["dark", "light", "femboy", "halloween", "minimalistic", "cyberpunk", "custom"]);
@@ -69,14 +83,33 @@ export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 export const DOCK_EDGES = Object.freeze(["left", "right", "top", "bottom"]);
 export const DEFAULT_DOCK_EDGE = "right";
 export const DEFAULT_WINDOW_POSITION = Object.freeze({ top: "100px", left: "100px" });
-export const DEFAULT_GHOST_SHORTCUT = Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "g" });
+// Default shortcuts avoid keys the browsers and operating systems use:
+// Chrome and Firefox take most Ctrl+Shift+letter keys (Ctrl+Shift+G is Find
+// previous in both); Alt+letter is a page access key in Chrome and opens menus;
+// on macOS, Option+letter types a character (Option+A is "å", "ą" on the
+// Polish Pro layout). Ctrl+Shift+F and Ctrl+Shift+L are free in both
+// browsers on Windows, Linux, and macOS (where they use the Control key, and
+// the browsers use Command).
+export const DEFAULT_GHOST_SHORTCUT = Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "l" });
 
 export const DEFAULT_FOCUS_SETTINGS = Object.freeze({
-  toggleShortcut: Object.freeze({ ctrl: false, alt: true, shift: false, meta: false, key: "a" }),
+  toggleShortcut: Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "f" }),
   closeShortcut: Object.freeze({ ctrl: false, alt: false, shift: false, meta: false, key: "escape" }),
   // false: the page handles keys first (QuickTag skips keys the page already
   // handled). true: QuickTag captures its shortcuts before page handlers.
   strictCapture: false,
+});
+
+/**
+ * Version 2 (QuickTag 2.0.0) replaced the defaults of version 1: ghost mode
+ * Ctrl+Shift+G and the Focus Mode toggle Alt+A. A saved shortcut equal to an
+ * old default is moved to the new default once (`migrateShortcutDefaults`);
+ * any other saved shortcut is kept.
+ */
+export const SHORTCUT_DEFAULTS_VERSION = 2;
+export const LEGACY_DEFAULT_SHORTCUTS = Object.freeze({
+  ghost: Object.freeze({ ctrl: true, alt: false, shift: true, meta: false, key: "g" }),
+  focusToggle: Object.freeze({ ctrl: false, alt: true, shift: false, meta: false, key: "a" }),
 });
 
 export const DEFAULT_FOCUS_PREFS = Object.freeze({
@@ -94,7 +127,7 @@ export const FOCUS_IMAGE_ZOOMS = Object.freeze(["fit", "actual"]);
 export const FOCUS_SCALE_RANGE = Object.freeze({ min: 0.75, max: 1.5 });
 
 export const FALLBACK_SITE_KEY = ".*";
-export const SITE_SELECTOR_KEYS = Object.freeze(["tagInputSelector", "imgSelector", "linkSelector"]);
+export const SITE_SELECTOR_KEYS = Object.freeze(["tagInputSelector", "imgSelector", "linkSelector", "videoSelector"]);
 
 const DEFAULT_SITE_CONFIGS = Object.freeze({
   [FALLBACK_SITE_KEY]: Object.freeze({
@@ -102,6 +135,7 @@ const DEFAULT_SITE_CONFIGS = Object.freeze({
     tagInputSelector: "#tags, #post_tag_string, textarea[name='tags'], input[name='tags']",
     imgSelector: "#image, .main-image, img:not([src^='data:image/svg'])",
     linkSelector: "a.image-link, input[name='source'], input[name='file_url']",
+    videoSelector: "video",
     isXPath: false,
   }),
 });
@@ -139,15 +173,21 @@ export const DEFAULT_AI_BLACKLIST = Object.freeze([
 
 // Ranges mirror the min/max of the matching controls in pages/popup.html.
 export const SCALE_RANGE = Object.freeze({ min: 0.75, max: 1.3 });
-export const AI_THRESHOLD_RANGE = Object.freeze({ min: 0.1, max: 0.8 });
+export const AI_THRESHOLD_RANGE = Object.freeze({ min: 0.1, max: 0.95 });
 
 export const BACKUP_FORMAT = "quicktag-lazymod-backup";
 export const BACKUP_VERSION = 1;
 
 // Changing the ComfyUI host or port also requires updating `host_permissions`
-// in manifest.json.
+// in manifest.json. The browser tests rewrite COMFYUI_BASE_URL in their
+// temporary copy (to a mock server): keep it a single-line string literal.
 export const COMFYUI_BASE_URL = "http://127.0.0.1:8188";
 export const WD14_NODE_TYPE = "WD14Tagger|pysssss";
+// Largest image sent to ComfyUI, fetched or captured from the page.
+export const MAX_ANALYSIS_IMAGE_BYTES = 32 * 1024 * 1024;
+// Video frame sampling for AI analysis (seconds; whole numbers). `maxFrames`
+// caps one automatic run: longer videos are sampled at a wider interval.
+export const VIDEO_SAMPLING = Object.freeze({ defaultInterval: 10, minInterval: 1, maxInterval: 3600, maxFrames: 40 });
 
 // File Hub (Assets tab). The background script fetches the catalogue and
 // package files (the download endpoints send no CORS headers); the

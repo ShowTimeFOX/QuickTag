@@ -1,6 +1,7 @@
 // Keyboard shortcuts: `{ ctrl, alt, shift, meta, key }` where `key` is the
 // lower-cased `KeyboardEvent.key` ("a", "escape", "arrowup", …).
 import { isRecord } from "./validation.js";
+import { DEFAULT_FOCUS_SETTINGS, DEFAULT_GHOST_SHORTCUT, LEGACY_DEFAULT_SHORTCUTS, SHORTCUT_DEFAULTS_VERSION } from "./constants.js";
 
 const MODIFIERS = ["ctrl", "alt", "shift", "meta"];
 
@@ -58,4 +59,26 @@ export function formatShortcut(shortcut) {
 /** Keys that are only modifiers and can never complete a shortcut. */
 export function isModifierKey(key) {
   return ["Control", "Alt", "Shift", "Meta", "AltGraph", "OS"].includes(key);
+}
+
+const sameShortcut = (a, b) => isValidShortcut(a) && isValidShortcut(b) && MODIFIERS.every((key) => a[key] === b[key]) && a.key.toLowerCase() === b.key.toLowerCase();
+
+/**
+ * One-time move from the old default shortcuts to the current ones. `saved`
+ * holds what is stored: `{ version, ghostShortcut, focusSettings }`. Returns
+ * the values to store: `{ version }` plus `ghostShortcut` and/or
+ * `focusSettings` when a saved shortcut equals an old default (it was never
+ * changed, or the settings object was saved with it). Other saved shortcuts
+ * are kept. Returns null when the migration already ran.
+ */
+export function migrateShortcutDefaults({ version, ghostShortcut, focusSettings }) {
+  if (Number.isInteger(version) && version >= SHORTCUT_DEFAULTS_VERSION) return null;
+  const changes = { version: SHORTCUT_DEFAULTS_VERSION };
+  if (sameShortcut(ghostShortcut, LEGACY_DEFAULT_SHORTCUTS.ghost)) changes.ghostShortcut = { ...DEFAULT_GHOST_SHORTCUT };
+  if (isRecord(focusSettings) && sameShortcut(focusSettings.toggleShortcut, LEGACY_DEFAULT_SHORTCUTS.focusToggle)) {
+    const toggleShortcut = { ...DEFAULT_FOCUS_SETTINGS.toggleShortcut };
+    // A close shortcut set to the new toggle default would make them equal: keep the toggle as it was then.
+    if (!sameShortcut(focusSettings.closeShortcut, toggleShortcut)) changes.focusSettings = { ...focusSettings, toggleShortcut };
+  }
+  return changes;
 }

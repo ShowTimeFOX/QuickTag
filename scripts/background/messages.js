@@ -3,8 +3,7 @@ import { LOG_PREFIX, MESSAGE_ACTIONS } from "../shared/constants.js";
 import { checkForUpdate } from "./updates.js";
 import { analyzeImageWithWd14 } from "./comfyui.js";
 import { getHubCatalogue, downloadHubPackage, getMissingHubPermissions, openPermissionPrompt } from "./file-hub.js";
-
-const EDITOR_PAGE = "pages/palette-editor.html";
+import { editorPagePath, tabPlacementAfter } from "../shared/editor-pages.js";
 
 function sendAnalysisProgress(tabId, analysisId, message) {
   if (!Number.isInteger(tabId) || typeof analysisId !== "string") return;
@@ -20,22 +19,38 @@ function openExtensionTab(path, sendResponse) {
   });
 }
 
-/** Resolves the editor URL for an "open … editor" action, or null if invalid. */
-function getEditorPath(request) {
-  switch (request.action) {
-    case MESSAGE_ACTIONS.openSiteConfigEditor:
-      return `${EDITOR_PAGE}?mode=site-configs`;
-    case MESSAGE_ACTIONS.openAiBlacklistEditor:
-      return `${EDITOR_PAGE}?mode=ai-blacklist`;
-    case MESSAGE_ACTIONS.openPaletteEditor:
-      if (typeof request.packId !== "string" || !request.packId) return null;
-      return `${EDITOR_PAGE}?packId=${encodeURIComponent(request.packId)}`;
-    default:
-      return null;
+/**
+ * The tab the editor opens next to: the tab that asked (a page with the
+ * tagger, or an extension page in a tab), else the active tab of the last
+ * focused window (e.g. a request from the toolbar popup), else none.
+ */
+async function editorSourceTab(senderTab) {
+  if (senderTab) return senderTab;
+  try {
+    const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return activeTab || null;
+  } catch {
+    return null;
   }
 }
 
-const EDITOR_ACTIONS = [MESSAGE_ACTIONS.openPaletteEditor, MESSAGE_ACTIONS.openSiteConfigEditor, MESSAGE_ACTIONS.openAiBlacklistEditor];
+/**
+ * Opens the editor right after the source tab. If the browser refuses that
+ * place (e.g. the window closed meanwhile, or it only holds one tab like a
+ * popup window), the tab opens in the default place instead.
+ */
+async function openEditorTab(path, senderTab) {
+  const url = chrome.runtime.getURL(path);
+  const placement = tabPlacementAfter(await editorSourceTab(senderTab));
+  if (Object.keys(placement).length) {
+    try {
+      return await chrome.tabs.create({ url, ...placement });
+    } catch (error) {
+      console.debug(`${LOG_PREFIX} Could not open the editor next to the current tab.`, error);
+    }
+  }
+  return chrome.tabs.create({ url });
+}
 
 /** `chrome.runtime.onMessage` handler. Returns true when it responds async. */
 export function handleMessage(request, sender, sendResponse) {
@@ -52,9 +67,11 @@ export function handleMessage(request, sender, sendResponse) {
   if (request.action === MESSAGE_ACTIONS.analyzeImage) {
     const tabId = sender.tab?.id;
     const reportProgress = (message) => sendAnalysisProgress(tabId, request.analysisId, message);
-    analyzeImageWithWd14(request.imgUrl, request.threshold, reportProgress)
+    analyzeImageWithWd14({ imgUrl: request.imgUrl, imageData: request.imageData }, request.thresholds, reportProgress)
       .then((data) => sendResponse({ success: true, data }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+      .catch((error) =>
+        sendResponse({ success: false, error: error.message, imageFetchFailed: error.imageFetchFailed === true, comfyUnavailable: error.comfyUnavailable === true }),
+      );
     return true;
   }
 
@@ -102,13 +119,15 @@ export function handleMessage(request, sender, sendResponse) {
     return true;
   }
 
-  if (EDITOR_ACTIONS.includes(request.action)) {
-    const editorPath = getEditorPath(request);
+  if (request.action === MESSAGE_ACTIONS.openEditor) {
+    const editorPath = editorPagePath(request);
     if (!editorPath) {
-      sendResponse({ success: false, error: "Invalid palette ID." });
+      sendResponse({ success: false, error: "Invalid editor request (unknown mode or missing palette ID)." });
       return false;
     }
-    openExtensionTab(editorPath, sendResponse);
+    openEditorTab(editorPath, sender.tab)
+      .then((tab) => sendResponse({ success: true, tabId: tab.id }))
+      .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
   }
 

@@ -1,3 +1,212 @@
+## [2.0.0] - 2026-12-13
+
+### Added
+
+- Firefox automatic updates for a signed `.xpi` installed from a GitHub
+  release: `browser_specific_settings.gecko.update_url` points to
+  `firefox-updates.json` in the update Gist (HTTPS, Firefox update manifest
+  format; template in `docs/firefox-updates.example.json`). The add-on id
+  stays `quicktag@lazymod.app`.
+- AI confidence thresholds per tag group (**Settings › AI suggestions ›
+  Confidence thresholds**): **Default**, plus **General** and **Character**,
+  the two tag groups of the WD14 tagger, each sent to its own tagger input.
+  A group left empty uses Default (its placeholder shows the value); the line
+  under the fields shows what the next analysis uses. Image analysis, every
+  video frame, and re-analysis use them, so the tagger and Focus Mode show
+  the same suggestions. The single threshold saved before becomes Default,
+  and Character starts at 0.85, the tagger's own default that QuickTag used
+  for characters until now, so results stay the same after updating. Values
+  are 0.10 to 0.95; out-of-range input is put back, and invalid saved values
+  fall back to Default. Configuration backups include the group values
+  (`lazymod_ai_group_thresholds`, validated on import).
+- Editor: **Revert** discards unsaved changes and goes back to the last
+  saved version (a second click on "Discard changes?" confirms; Escape or a
+  few seconds without clicking cancels). It is available only while there
+  are unsaved changes, in every editor mode.
+- Palette editor: **Save as new palette** checks the JSON (or easyJson) and
+  saves it as a new pack with a new ID and a name no other pack uses
+  ("<name> (copy)", "(copy 2)", ...). The original pack is not changed. The
+  new pack becomes the tagger's active pack, and the editor goes on editing
+  it.
+- Browser context menu on selected text (new `contextMenus` permission):
+  **Add to my palette** adds the selected tags to the **Inbox › Quick add**
+  category of the active pack (the Inbox group is created last in the pack
+  when missing; a "My tags" pack is created when there is none), skipping
+  tags already in the pack. **Blacklist tag** adds them to the AI blacklist,
+  and open tabs drop them from the AI suggestions right away. Lines and
+  commas separate tags, and the site profile's tag separator applies within
+  them, like in the tag field. At most 100 tags per action. A toast on the
+  page reports what was added, what was already there, and empty selections.
+- Right-click a tag chip (palette or AI suggestions, in the tagger and in
+  Focus Mode) to open QuickTag's own menu at the pointer instead of the
+  browser's: **Blacklist tag** (shown as "Already blacklisted" when it is)
+  and, for tags not in the active pack, **Add to my palette**, with the same
+  toast. The menu closes on a choice, an outside click, Escape, scroll,
+  resize, or when the window loses focus; in Focus Mode, Escape closes only
+  the menu.
+
+- Video support for AI analysis. **Settings › Current page profile** has a
+  **Video** element picker (`videoSelector` in the profile, `video` on `.*`;
+  empty turns video detection off for that profile). The picker finds a video
+  under overlays. The AI button analyzes the profile's video when its selector
+  is set explicitly, when the page has no image, or when the video is at least
+  as large as the image.
+- Automatic frame sampling: AI analysis of a video captures one frame every
+  N seconds (**Settings › AI suggestions › Video frame sampling**, 1 s to
+  60 min, default 10 s, saved as `lazymod_video_sample_interval`; a profile
+  can override it with `videoSampleInterval`). At most 40 frames per run; the
+  interval widens for longer videos. Frames come from a hidden copy of the
+  video, so page playback is not touched (when a copy cannot load, the page
+  video is used and its time and play state are restored). Frames are sent to
+  ComfyUI one at a time, and the tags are combined: a tag's tooltip says in
+  how many frames it was found. The AI button becomes **Stop** during a run
+  and keeps the frames analyzed so far. Live streams and videos that cannot
+  seek analyze the current frame only; frames that cannot be read
+  (cross-origin video without CORS) or seeked are skipped with a note, and the
+  run stops when ComfyUI is unreachable or two frames fail in a row.
+- Focus Mode video view: when the analysis target is a video, the preview
+  shows the video with **Play**/**Pause**, **Stop** (back to the start), a
+  seek bar, mute, previous/next sampled frame, one-frame steps,
+  **Capture frame** (adds the current frame and analyzes it), and
+  **Analyze video** / **Stop analysis**. A strip shows the sampled frames
+  with their status; click a frame to show it as an image in the preview
+  (the header's **Video** / **Frame** switch goes back and forth), select
+  frames to **Analyze selected** again or **Remove selected** (the tags are
+  recombined without a new request). **Fit**, **1:1**, wheel zoom, and drag
+  work on the video and on a frame like on images. A video that cannot play
+  in Focus Mode (a MediaSource stream, or a copy blocked by the page) still
+  shows a live preview of the page's player, with a short note in the panel
+  header, and the controls drive the page's player.
+
+- About page: "by ShowTimeFox" next to the name, linking to the project
+  website (opens in a new tab), and a preview of the tagger window next to
+  the title, cut at about half its height with a soft fade at the bottom. On
+  narrow windows the preview moves below the text. The preview is larger
+  (up to 500px wide) and lines up with the title, text, and buttons. The
+  "Need a hand?" section has a support email link
+  (`techfox.support@proton.me`); the address appears only on the About page.
+- The About and Docs version badges show the installed version. During
+  development, while `manifest.json` still has the last release, they show
+  the newest What's New version instead, labeled "In development" in the
+  tooltip.
+- Docs: short looping demo clips (muted, no sound) beside the palette search,
+  Ghost Mode, and Focus Mode descriptions. A clip plays only while it is on
+  screen; with "reduce motion" turned on in the system it shows a still
+  picture with a play button. New Docs content for v2.0.0: Settings at a
+  glance, how to stay up to date (including Firefox self-updates), Focus Mode
+  search and video, and Troubleshooting answers for images AI cannot get and
+  for the changed default shortcuts. What's New lists every v2.0.0
+  highlight.
+- `tools/docs-media/capture.mjs` records the About preview and the Docs clips
+  from the real extension in headless Chrome (WebM encoded in the browser, no
+  extra tools needed).
+
+### Changed
+
+- `README.md`: the "Work in progress" note is replaced by a short status
+  note that QuickTag LazyMod is actively maintained.
+- Focus Mode palette search now works exactly like the tagger's: both use
+  one shared search session (`ui/palette-search.js`). The first result is
+  highlighted, the arrow keys move the highlight, `Enter` adds the
+  highlighted tag (or switches a muted one back on), and `Esc` clears the
+  search before it closes Focus Mode. Typing anywhere in Focus Mode outside
+  a text field starts a search, as typing on the page does for the tagger
+  (a close shortcut set to a single key still closes). Typing also searches
+  when keyboard focus has left the overlay, for example after clicking a tag
+  badge that is then redrawn. The AI button clears
+  the search in both palettes. In both palettes, a search of only spaces now
+  shows the palette instead of "No matching tags found".
+- Fewer permissions: `activeTab` is gone (QuickTag already reaches pages
+  through its host access), and the host permissions are now only
+  `<all_urls>` and the ComfyUI address `http://127.0.0.1:8188/*`. The
+  entries for every port on 127.0.0.1, port 7860, and `api.github.com` were
+  covered by `<all_urls>` or unused.
+- New default shortcuts that do not clash with browser or system shortcuts:
+  Focus Mode **Ctrl+Shift+F** (was `Alt+A`, a browser access key and a
+  typed character with Option on macOS) and ghost mode **Ctrl+Shift+L** (was
+  `Ctrl+Shift+G`, Find previous in Chrome and Firefox). `Esc` still closes
+  Focus Mode. On macOS the defaults use Control, which the browsers' Command
+  shortcuts leave free. Saved shortcuts that still equal the old defaults
+  switch to the new ones once (`lazymod_shortcut_defaults_version`, included
+  in configuration backups and validated on import); customized shortcuts,
+  strict capture, and a shortcut chosen again after the update are kept.
+- Settings is reorganized into sections with labeled groups:
+  **Current page profile** (Page elements, Profiles), **AI suggestions**
+  (Confidence thresholds, Video, AI tag blacklist), **Appearance** (theme,
+  window scale, reduced effects), **Window & controls** (Window, Ghost mode,
+  Pack selector), **Focus Mode** (Shortcuts, Workspace), and
+  **Configuration**. Rows in a group are divided by a faint line, and
+  controls line up on the right. The former Interface section is split into
+  Appearance and Window & controls. Nothing was removed.
+- The AI threshold accepts up to 0.95 (was 0.80), so the Character default
+  of 0.85 fits.
+- The editor (palette **Edit**, **Edit profiles**, **Edit list**) opens in a
+  new tab right after the current tab instead of at the end of the tab
+  strip; without a usable current tab it opens in the browser's default
+  place. All three open through one request, and the editor page shares one
+  lifecycle for loading, saving, unsaved changes, Revert, and status
+  messages. The Save button is labeled for what it saves (**Save palette**,
+  **Save settings**, **Save list**).
+- Saving a palette in the editor reads the stored palettes first, so packs
+  added and tagger changes made while the editor was open are kept.
+- The "new" markers are now small and low-key: the toolbar popup's update
+  marker is a lowercase **new** pill next to "Extension updates" (it was a
+  bold uppercase NEW at the edge of the card), and Docs headings of new
+  features show a lowercase "new in v…" pill instead of a bold badge. Both are
+  10px with a faint accent tint and border. The toolbar icon badge is
+  unchanged.
+- Site profiles: **Add profile for** creates a profile for the current page
+  with a chosen scope instead of only one profile per site: **Whole site**
+  (every page on the host and port), **Section** (`/posts/…`, the first path
+  segment and everything under it), **Pages like this** (`/posts/:id`, this
+  path with ID-like segments as wildcards; offered when there are any), or
+  **This page only** (this path; query and hash ignored). The pattern is
+  written for you; scopes that already have a profile are shown as saved or
+  in use and cannot be added again. A new profile starts from the selectors,
+  XPath mode, separator, and sampling interval of the profile used on the
+  page so far (before, always from `.*`), and is placed before broader
+  profiles that match the page and after narrower ones (specificity is
+  estimated from the pattern's literal text), so page profiles stay ahead of
+  the site profile whatever order they are added in; `.*` stays last. The
+  status says when a more specific profile still applies on this page.
+  **Settings › Current page profile** also lists the other profiles that
+  match the page, in order (**Also matches**).
+- The `.*` fallback profile is always listed last in the profile editor.
+- AI analysis: when the background script cannot fetch the page image
+  (HTTP error such as hotlink protection, network error, `blob:` URL), the
+  image is taken from the page instead: a fetch from the page, then a copy of
+  the loaded image. Errors name the image URL and why each way failed, and
+  each failure is logged with its URL, context, and reason. Relative image
+  URLs in the source field are resolved against the page, and web pages
+  returned instead of an image are rejected.
+
+### Fixed
+
+- The editor no longer shows the easyJson toggle in the settings and AI
+  blacklist modes, where it did nothing.
+- Editor shortcuts (`Ctrl+S`, `Ctrl+Shift+F`) do nothing while the content
+  is still loading or being saved, instead of saving twice or failing.
+- A site profile with an invalid URL pattern no longer stops profile
+  detection (and the tagger) on every page; such a pattern never matches, and
+  configuration backups containing one are rejected.
+- Adding a profile on pages without a host (file:, data:) no longer creates a
+  profile that can never match; it explains why it cannot be added.
+- Firefox: AI analysis failed with "Could not fetch the image from the page:
+  NetworkError when attempting to fetch resource" for `http://` images. The
+  default Firefox extension CSP upgraded the background request to
+  `https://`; the manifest now sets the extension page CSP explicitly.
+- Focus Mode: muting or unmuting a tag no longer shifts the layout on
+  smaller screens. The tag count grew from "3 active" to "3 active · 1
+  muted", moving the top bar controls, and with Live sync off the
+  "Unapplied changes" note could wrap the top bar onto a second line and push
+  every panel down. The count now always shows both numbers ("3 active · 0
+  muted", tabular digits), and the note keeps its place next to **Apply to
+  page**, becoming visible only when there are changes to apply.
+- Focus Mode preview: **Fit** now works for images smaller than the panel.
+  Fit never scaled up, so a small image stayed at 100% and Fit looked like it
+  did nothing; it now scales the image (and a small video or frame) up to
+  fill the panel, at most 800%. **1:1** still shows the natural size.
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

@@ -920,6 +920,14 @@
   color: #f08b93;
 }
 
+/* Video results: how many frames the AI tags come from. */
+.lazymod-ai-note {
+  flex: 1 0 100%;
+  color: var(--lm-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 /* The AI group tab: accent, with a pulsing dot while analyzing. */
 .lazymod-ai-tab {
   font-weight: 650;
@@ -1121,6 +1129,137 @@
   font-size: 12px;
 }
 
+/* Quick tag action toast (ui/toast.js): fixed at the bottom of the page, above
+   Focus Mode. The theme variables live on the window, so colors fall back. */
+.lazymod-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 9px 14px;
+  background: #172131;
+  border: 1px solid #2c3b52;
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  color: #e2eaf5;
+  font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.lazymod-toast[hidden] {
+  display: none;
+}
+
+.lazymod-toast[data-state="success"] {
+  border-color: #2f7d43;
+}
+
+.lazymod-toast[data-state="error"] {
+  border-color: #f85149;
+  color: #ffb4ae;
+}
+
+/* Tag chip menu (ui/chip-menu.js): fixed at the pointer, above Focus Mode.
+   The theme variables are copied from the window on open. */
+.lazymod-chip-menu {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 5px;
+  background: var(--lm-surface-raised, #172131);
+  border: 1px solid var(--lm-border, #2c3b52);
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  color: var(--lm-text, #e2eaf5);
+  font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.lazymod-chip-menu[hidden] {
+  display: none;
+}
+
+.lazymod-chip-menu-title {
+  overflow: hidden;
+  padding: 3px 8px 5px;
+  color: var(--lm-muted, #91a0b5);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--lm-border, #2c3b52);
+  margin-bottom: 2px;
+}
+
+.lazymod-chip-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lazymod-chip-menu-item:hover:not(:disabled),
+.lazymod-chip-menu-item:focus-visible {
+  background: var(--lm-theme-hover, rgba(124, 175, 255, 0.14));
+  outline: none;
+}
+
+.lazymod-chip-menu-item.is-danger:not(:disabled) {
+  color: #ff8a80;
+}
+
+.lazymod-chip-menu-item:disabled {
+  color: var(--lm-muted, #91a0b5);
+  cursor: default;
+}
+
+.lazymod-chip-menu-item .lazymod-action-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+/* "Add profile for [scope] + Add": the scope list takes the free width and truncates. */
+.lazymod-add-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.lazymod-add-profile label {
+  flex: 0 0 auto;
+  color: var(--lm-text);
+  white-space: nowrap;
+}
+
+.lazymod-add-profile select {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.lazymod-add-profile .lazymod-btn {
+  flex: 0 0 auto;
+}
+
 /* Matched profile / URL pattern: the label keeps its width, the value
    shrinks and truncates (full text in its tooltip), so a narrow docked
    window never overflows. */
@@ -1218,10 +1357,84 @@
   min-height: 42px;
 }
 
-.lazymod-settings-control-separated {
-  margin-top: 10px;
+/* Settings sections are split into groups: a small label, then rows (text
+   left, control right) divided by a faint line. Groups are divided by the
+   section border color, so related controls stay visibly together. */
+.lazymod-settings-group {
+  display: grid;
+  min-width: 0;
+}
+
+.lazymod-settings-group + .lazymod-settings-group {
+  margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--lm-border);
+}
+
+.lazymod-settings-group-label {
+  margin-bottom: 6px;
+  color: var(--lm-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lazymod-settings-group > .lazymod-settings-control + .lazymod-settings-control {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(37, 50, 70, 0.6);
+}
+
+.lazymod-settings-group > .lazymod-settings-group-label + .lazymod-settings-hint {
+  margin-bottom: 8px;
+}
+
+.lazymod-settings-fields + .lazymod-settings-hint {
+  margin-top: 7px;
+}
+
+.lazymod-settings-group > .lazymod-settings-actions:first-child,
+.lazymod-settings-group > .lazymod-add-profile + .lazymod-settings-actions {
+  margin-top: 0;
+}
+
+/* Window scale and Focus Mode scale: slider and value on one line. */
+.lazymod-scale-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* AI suggestions › Confidence thresholds: Default, then one row per tag
+   group; labels left, equally wide number fields right. */
+.lazymod-threshold-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.lazymod-threshold-label {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.lazymod-threshold-label strong {
+  font-size: 12px;
+}
+
+.lazymod-threshold-input::placeholder {
+  color: var(--lm-muted);
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.lazymod-threshold-summary {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .lazymod-dock-controls {
@@ -1378,16 +1591,6 @@
   accent-color: #78aaff;
 }
 
-.lazymod-threshold-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--lm-muted);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 #lm-scale-slider {
   width: 120px;
 }
@@ -1418,6 +1621,26 @@
 .lazymod-threshold-input:focus {
   border-color: #79adff;
   box-shadow: 0 0 0 3px rgba(83, 143, 232, 0.18);
+}
+
+/* Settings › AI suggestions › Video frame sampling: number + unit. */
+.lazymod-video-interval-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.lazymod-video-interval-input {
+  width: 72px;
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lazymod-video-interval-unit {
+  width: auto;
+  min-height: 34px;
 }
 
 #lm-view-main .lazymod-section-heading {

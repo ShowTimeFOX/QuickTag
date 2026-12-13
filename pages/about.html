@@ -13,36 +13,56 @@
     <main class="page-shell">
       <header class="hero">
         <div class="hero-top">
-          <a class="brand" href="#top" aria-label="QuickTag LazyMod — home">
-            <img class="brand-mark" src="../assets/icon.png" alt="" />
-            <span>
-              QuickTag
-              <span class="brand-muted">LazyMod</span>
+          <div class="brand-line">
+            <a class="brand" href="#top" aria-label="QuickTag LazyMod — home">
+              <img class="brand-mark" src="../assets/icon.png" alt="" />
+              <span>
+                QuickTag
+                <span class="brand-muted">LazyMod</span>
+              </span>
+            </a>
+            <span class="brand-by" id="about-author">
+              by
+              <a class="brand-author" href="https://showtimefox.github.io/" target="_blank" rel="noopener noreferrer"
+                >ShowTimeFox<span class="visually-hidden"> (opens in a new tab)</span></a
+              >
             </span>
-          </a>
+          </div>
           <span class="version-badge" id="about-version"></span>
         </div>
-        <div class="hero-copy" id="top">
-          <p class="eyebrow">TAG FASTER</p>
-          <h1>Tag images faster, right where you browse.</h1>
-          <p class="intro">
-            QuickTag adds a small tagging window to the pages where you upload or describe images. Pick tags from your own collections, find them by
-            typing, and let AI suggest tags for the image, all without leaving the page.
-          </p>
-          <p class="intro intro-secondary">
-            It's made for anyone who tags a lot of images: artists, archivists, and people who keep image galleries or booru-style sites organized.
-          </p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="docs.html" id="about-open-docs">
-              Open the Docs
-              <svg class="link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
-            </a>
-            <a class="button" href="docs.html#whats-new">What's new</a>
-            <a class="button" href="https://showtimefox.github.io/" target="_blank" rel="noreferrer">
-              Project website
-              <svg class="link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v3.5H3.5v-8H7" /></svg>
-            </a>
+        <div class="hero-main">
+          <div class="hero-copy" id="top">
+            <p class="eyebrow">TAG FASTER</p>
+            <h1>Tag images faster, right where you browse.</h1>
+            <p class="intro">
+              QuickTag adds a small tagging window to the pages where you upload or describe images. Pick tags from your own collections, find them by
+              typing, and let AI suggest tags for the image or video, all without leaving the page.
+            </p>
+            <p class="intro intro-secondary">
+              It's made for anyone who tags a lot of images: artists, archivists, and people who keep image galleries or booru-style sites organized.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="docs.html" id="about-open-docs">
+                Open the Docs
+                <svg class="link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+              </a>
+              <a class="button" href="docs.html#whats-new">What's new</a>
+              <a class="button" href="https://showtimefox.github.io/" target="_blank" rel="noreferrer">
+                Project website
+                <svg class="link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v3.5H3.5v-8H7" /></svg>
+              </a>
+            </div>
           </div>
+          <!-- Dock preview: assets/about/dock-preview.webp (tools/docs-media/capture.mjs); the bottom fades out in about.css. -->
+          <figure class="hero-preview" id="about-preview">
+            <img
+              src="../assets/about/dock-preview.webp"
+              width="496"
+              height="376"
+              decoding="async"
+              alt="The QuickTag window: the Tagging tab with a tag pack selected, its groups and categories"
+            />
+          </figure>
         </div>
       </header>
 
@@ -54,28 +74,28 @@
               <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 8h10M3 12.5h10" /></svg>
             </span>
             <h3>Your tags, one click away</h3>
-            <p>Keep tags in neat collections and click to add or remove them. Start typing to find any tag, even with a typo.</p>
+            <p>Keep tags in neat collections and click to add or remove them. Start typing to find any tag, even with a typo. Right-click tags on any page to save them.</p>
           </article>
           <article class="card">
             <span class="card-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16"><path d="M2.5 5.5v-3h3m5 0h3v3m0 5v3h-3m-5 0h-3v-3" /></svg>
             </span>
             <h3>Focus Mode for long sessions</h3>
-            <p>Press Alt+A for a calm full-screen view with the image, your tags, and your collections side by side.</p>
+            <p>Press Ctrl+Shift+F for a calm full-screen view with the image or video, your tags, and your collections side by side.</p>
           </article>
           <article class="card">
             <span class="card-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16"><path d="M8 1.5 9.8 6l4.7.3-3.6 3 1.2 4.6L8 11.4l-4.1 2.5 1.2-4.6-3.6-3L6.2 6z" /></svg>
             </span>
             <h3>AI that stays on your computer</h3>
-            <p>Get tag suggestions for the image on the page from AI running on your own computer. Your images stay with you.</p>
+            <p>Get tag suggestions for the image or video on the page from AI running on your own computer. Your images stay with you.</p>
           </article>
           <article class="card">
             <span class="card-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16"><path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11zM2.5 5 8 7.5 13.5 5M8 7.5v6" /></svg>
             </span>
             <h3>Ready-made packs, any site</h3>
-            <p>Install tag collections shared by the community in one click, and show QuickTag where each site keeps its tag field.</p>
+            <p>Install tag collections shared by the community in one click, and show QuickTag where each site, section, or page keeps its tag field.</p>
           </article>
         </div>
       </section>
@@ -87,6 +107,14 @@
           <a class="button button-primary" href="docs.html#getting-started">Getting started</a>
           <a class="button" href="docs.html#troubleshooting">Troubleshooting</a>
         </div>
+        <!-- The support address appears only on this page (not in the Docs or README.md). -->
+        <p class="support-line" id="about-support">
+          <svg class="support-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2.5 4.5 8 9l5.5-4.5" /></svg>
+          <span>
+            Still stuck, or have an idea? Email us at
+            <a class="support-link" href="mailto:techfox.support@proton.me">techfox.support@proton.me</a>.
+          </span>
+        </p>
       </section>
 
       <footer class="page-footer">

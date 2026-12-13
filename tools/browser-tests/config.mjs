@@ -52,22 +52,27 @@ const EXTENSION_ENTRIES = ["manifest.json", "assets", "data", "pages", "scripts"
  * never modified):
  * - `hubBaseUrl` points FILE_HUB_BASE_URL at the local mock File Hub, so the
  *   Assets checks never depend on the live site.
+ * - `comfyBaseUrl` points COMFYUI_BASE_URL at the local mock ComfyUI, so a
+ *   ComfyUI running on the test machine never changes the results.
  * - `exposePages` (Firefox): WebDriver BiDi refuses to navigate directly to
  *   moz-extension:// pages, so the copy's manifest also exposes the popup and
  *   editor pages as web-accessible, and a test page navigates to them itself.
  */
-export function createTestCopy({ label, hubBaseUrl, exposePages = false }) {
+function rewriteConstant(dir, name, value) {
+  const constantsPath = path.join(dir, "scripts", "shared", "constants.js");
+  const source = fs.readFileSync(constantsPath, "utf8");
+  const pattern = new RegExp(`export const ${name} = "[^"]*";`);
+  if (!pattern.test(source)) throw new Error(`${name} not found in scripts/shared/constants.js`);
+  fs.writeFileSync(constantsPath, source.replace(pattern, `export const ${name} = ${JSON.stringify(value)};`));
+}
+
+export function createTestCopy({ label, hubBaseUrl, comfyBaseUrl, exposePages = false }) {
   const dir = makeTempDir(`${label}-ext`);
   for (const entry of EXTENSION_ENTRIES) {
     fs.cpSync(path.join(REPO_ROOT, entry), path.join(dir, entry), { recursive: true });
   }
-  if (hubBaseUrl) {
-    const constantsPath = path.join(dir, "scripts", "shared", "constants.js");
-    const source = fs.readFileSync(constantsPath, "utf8");
-    const pattern = /export const FILE_HUB_BASE_URL = "[^"]*";/;
-    if (!pattern.test(source)) throw new Error("FILE_HUB_BASE_URL not found in scripts/shared/constants.js");
-    fs.writeFileSync(constantsPath, source.replace(pattern, `export const FILE_HUB_BASE_URL = ${JSON.stringify(hubBaseUrl)};`));
-  }
+  if (hubBaseUrl) rewriteConstant(dir, "FILE_HUB_BASE_URL", hubBaseUrl);
+  if (comfyBaseUrl) rewriteConstant(dir, "COMFYUI_BASE_URL", comfyBaseUrl);
   if (exposePages) {
     const manifestPath = path.join(dir, "manifest.json");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));

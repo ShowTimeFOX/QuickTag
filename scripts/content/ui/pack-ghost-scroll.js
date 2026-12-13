@@ -18,7 +18,7 @@
 // tagger dropdown, hiding the extension, or turning the setting off. The
 // selectors' own lists keep scrolling natively.
 //
-// Setting: Settings › Interface › "Ghost scroll on the pack selector"
+// Setting: Settings › Window & controls › "Ghost scroll on the pack selector"
 // (`lazymod_ghost_scroll`, on unless it is false), for both selectors. Wheel
 // events are handled (preventDefault) only while ghost scroll is on and the
 // selector is not blocked (the tagger dropdown is closed); otherwise they are

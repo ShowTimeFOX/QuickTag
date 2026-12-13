@@ -11,6 +11,7 @@ const FIELD_LABELS = {
   tagInputSelector: "the tag input",
   imgSelector: "the image",
   linkSelector: "the source link or field",
+  videoSelector: "the video",
 };
 
 // Each picker type accepts only matching elements: [isAccepted, error message].
@@ -24,11 +25,23 @@ const TARGET_RULES = {
     (target) => target instanceof HTMLAnchorElement || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement,
     "Pick a link or a source input field.",
   ],
+  videoSelector: [(target) => target instanceof HTMLVideoElement, "Pick a video element."],
 };
+
+/**
+ * Video players usually cover the <video> with their own controls, so the
+ * video picker uses the <video> under the pointer (or inside the clicked
+ * element) instead of the topmost element.
+ */
+function findVideoAt(target, x, y) {
+  if (target instanceof HTMLVideoElement) return target;
+  return document.elementsFromPoint(x, y).find((element) => element instanceof HTMLVideoElement && !shell.host.contains(element)) || target.querySelector?.("video") || target;
+}
+
+const resolveTarget = (target, event) => (picker.type === "videoSelector" ? findVideoAt(target, event.clientX, event.clientY) : target);
 
 const picker = {
   type: null,
-  profileKey: null,
   target: null,
   marker: null,
   label: null,
@@ -85,7 +98,7 @@ function updatePickerMarker(event) {
     return;
   }
   if (!(event.target instanceof Element)) return;
-  picker.target = event.target;
+  picker.target = resolveTarget(event.target, event);
   updatePickerMarkerPosition();
 }
 
@@ -102,8 +115,8 @@ function handlePickerClick(event) {
   event.stopPropagation();
   event.stopImmediatePropagation();
 
-  const target = event.target;
   const selectorKey = picker.type;
+  const target = resolveTarget(event.target, event);
   const [isAccepted, errorMessage] = TARGET_RULES[selectorKey];
   if (!isAccepted(target)) {
     alert(errorMessage);
@@ -128,7 +141,7 @@ export function stopElementPicker() {
   picker.marker?.remove();
   picker.label?.remove();
   picker.banner?.remove();
-  Object.assign(picker, { type: null, profileKey: null, target: null, marker: null, label: null, banner: null });
+  Object.assign(picker, { type: null, target: null, marker: null, label: null, banner: null });
   state.elementPickerActive = false;
 
   const rootStyle = document.documentElement.style;
@@ -150,7 +163,6 @@ export function startElementPicker(selectorKey) {
     return;
   }
   picker.type = selectorKey;
-  picker.profileKey = state.activeSiteKey;
   state.elementPickerActive = true;
   picker.marker = createOverlay("lazymod-picker-highlight");
   picker.label = createOverlay("lazymod-picker-label");

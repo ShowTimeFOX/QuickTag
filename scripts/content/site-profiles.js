@@ -1,7 +1,7 @@
 // Site profile and AI blacklist state for the current page.
 import { LOG_PREFIX, STORAGE_KEYS, DEFAULT_AI_BLACKLIST, FALLBACK_SITE_KEY, createDefaultSiteConfigs } from "../shared/constants.js";
 import { loadData, onLocalStorageChange } from "../shared/storage.js";
-import { detectSiteKey, orderSiteConfigs } from "../shared/site-configs.js";
+import { buildProfileScopes, detectSiteKey, orderSiteConfigs, placeSiteProfile, profileMatchesUrl } from "../shared/site-configs.js";
 import { normalizeTagList } from "../shared/tags.js";
 import { state } from "./state.js";
 import { emit, EVENTS } from "./events.js";
@@ -26,14 +26,27 @@ export function getFallbackSiteConfig() {
   return state.siteConfigs[FALLBACK_SITE_KEY];
 }
 
-function profileMatchesUrl(configs, key, url) {
-  const config = configs[key];
-  if (!config || key === FALLBACK_SITE_KEY) return false;
-  try {
-    return new RegExp(config.urlPattern || key, "i").test(url);
-  } catch {
-    return false;
-  }
+/**
+ * The profiles that can be added for this page, broadest first (see
+ * `buildProfileScopes`): Whole site, Section, Pages like this, This page
+ * only. Each has `exists` (a profile with that key is saved) and `active`.
+ * Empty on pages without a host (file:, data:, about:).
+ */
+export function getProfileScopes() {
+  return buildProfileScopes(window.location.href).map((scope) => ({
+    ...scope,
+    exists: Object.hasOwn(state.siteConfigs, scope.key),
+    active: state.activeSiteKey === scope.key,
+  }));
+}
+
+/** Every profile matching this page, in priority order (the first is used), ending with the ".*" fallback. */
+export function getMatchingProfileKeys() {
+  const url = window.location.href;
+  const keys = Object.entries(state.siteConfigs)
+    .filter(([key, config]) => profileMatchesUrl(key, config, url))
+    .map(([key]) => key);
+  return [...keys, FALLBACK_SITE_KEY];
 }
 
 /**
@@ -44,7 +57,8 @@ function profileMatchesUrl(configs, key, url) {
  */
 function resolveActiveSiteKey(configs) {
   const url = window.location.href;
-  return profileMatchesUrl(configs, state.activeSiteKey, url) ? state.activeSiteKey : detectSiteKey(configs, url);
+  const key = state.activeSiteKey;
+  return profileMatchesUrl(key, configs[key], url) ? key : detectSiteKey(configs, url);
 }
 
 /** Re-detects the profile for the current URL; returns true if it changed. */
@@ -61,36 +75,50 @@ export async function saveSiteConfigs(siteConfigs) {
   emit(EVENTS.siteProfilesChanged);
 }
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-
 /**
- * Creates (if needed) and activates the profile for this site: every page on
- * the current host, including its port (e.g. "localhost:8080"). A new profile
- * starts from the ".*" selectors, which were working on this page so far. It
- * is moved to the front so it wins over broader patterns on the next load.
+ * Creates a profile for this page with the given scope ("site", "section",
+ * "similar", or "page"; see `getProfileScopes`) and returns the profile now
+ * used on this page. The new profile starts from the selectors, XPath mode,
+ * and separator of the profile used here so far, so nothing that worked
+ * stops working. It is placed before broader profiles that match this page
+ * and after more specific ones (`placeSiteProfile`), so a new site profile
+ * does not hide this site's page profiles; the active profile is then
+ * detected from that order.
  */
-export function addProfileForCurrentPage() {
-  const key = window.location.host || window.location.origin;
-  const fallback = getFallbackSiteConfig() || {};
-  const profile = state.siteConfigs[key] || {
-    urlPattern: `^[a-z][a-z0-9+.-]*://${escapeRegExp(key)}(?:[/?#]|$)`,
-    tagInputSelector: fallback.tagInputSelector || "",
-    imgSelector: fallback.imgSelector || "",
-    linkSelector: fallback.linkSelector || "",
-    isXPath: false,
+export async function addProfileForCurrentPage(scopeId = "site") {
+  const scope = buildProfileScopes(window.location.href).find((item) => item.scope === scopeId);
+  if (!scope) throw new Error("This page has no host name, so it cannot have a site profile. Add a URL pattern for it with Edit profiles.");
+  if (Object.hasOwn(state.siteConfigs, scope.key)) throw new Error(`A profile named ${scope.key} already exists. Edit it with Edit profiles.`);
+  const current = getActiveSiteConfig() || {};
+  const profile = {
+    urlPattern: scope.pattern,
+    tagInputSelector: current.tagInputSelector || "",
+    imgSelector: current.imgSelector || "",
+    linkSelector: current.linkSelector || "",
+    isXPath: Boolean(current.isXPath),
   };
-  const rest = Object.fromEntries(Object.entries(state.siteConfigs).filter(([profileKey]) => profileKey !== key));
-  state.activeSiteKey = key;
-  return saveSiteConfigs({ [key]: profile, ...rest });
+  // Copied only when set, so a missing value keeps following the ".*" default.
+  if (current.videoSelector !== undefined) profile.videoSelector = current.videoSelector;
+  if (current.tagSeparator !== undefined) profile.tagSeparator = current.tagSeparator;
+  if (current.videoSampleInterval !== undefined) profile.videoSampleInterval = current.videoSampleInterval;
+  const configs = placeSiteProfile(state.siteConfigs, scope.key, profile, window.location.href);
+  state.activeSiteKey = detectSiteKey(configs, window.location.href);
+  await saveSiteConfigs(configs);
+  return state.activeSiteKey;
 }
 
 /**
  * Saves fields (selectors, tag separator) into the current page's profile.
- * On the ".*" fallback, this site's profile is created first, so a change
- * made for one site never changes every site.
+ * On the ".*" fallback, this site's profile (Whole site) is created first,
+ * so a change made for one site never changes every site.
  */
 export async function saveActiveProfileFields(fields) {
-  if (state.activeSiteKey === FALLBACK_SITE_KEY || !state.siteConfigs[state.activeSiteKey]) await addProfileForCurrentPage();
+  if (state.activeSiteKey === FALLBACK_SITE_KEY || !state.siteConfigs[state.activeSiteKey]) {
+    const site = getProfileScopes().find((scope) => scope.scope === "site");
+    // A site profile that exists but does not match (edited pattern) is not overwritten.
+    if (!site || site.exists) throw new Error("This page uses the .* fallback. Add a profile for it first (Add profile) or edit the profiles.");
+    await addProfileForCurrentPage("site");
+  }
   const key = state.activeSiteKey;
   await saveSiteConfigs({ ...state.siteConfigs, [key]: { ...state.siteConfigs[key], ...fields } });
   return key;

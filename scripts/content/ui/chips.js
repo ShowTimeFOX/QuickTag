@@ -1,5 +1,8 @@
-// Tag chips shared by the palette and AI suggestion lists.
+// Tag chips shared by the palette and AI suggestion lists. Right-click a chip
+// to open QuickTag's chip menu (Blacklist tag, Add to my palette) instead of
+// the browser's context menu.
 import { toggleTagInMain } from "../page.js";
+import { openChipMenu } from "./chip-menu.js";
 
 function getChipIcon(isActive) {
   return isActive ? "−" : "+";
@@ -33,6 +36,11 @@ export function createTagChip(tag, { isActive = false, isMuted = false, isHighli
   }
 
   chip.addEventListener("click", () => (onClick ? onClick(tag) : toggleTagInMain(tag)));
+  chip.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openChipMenu(tag, event.clientX, event.clientY);
+  });
   return chip;
 }
 

@@ -2,7 +2,7 @@
 // DevTools protocol (Extensions.loadUnpacked over --remote-debugging-pipe) and
 // runs functional checks. See README.md in this folder.
 import { spawn } from "node:child_process";
-import { startServer, PROBES, sleep } from "./pages.mjs";
+import { startServer, PROBES, sleep, IMAGE_HOST } from "./pages.mjs";
 import { browserPath, makeTempDir, cleanupTempDirs, createTestCopy, reportResults } from "./config.mjs";
 import { runLayoutFixChecks } from "./checks.mjs";
 import { runFocusModeChecks } from "./focus-checks.mjs";
@@ -12,6 +12,15 @@ import { runAboutChecks } from "./about-checks.mjs";
 import { runSettingsChecks, runPermissionPageChecks } from "./settings-checks.mjs";
 import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
+import { runAiImageChecks } from "./ai-image-checks.mjs";
+import { runVideoChecks } from "./video-checks.mjs";
+import { runTagActionChecks } from "./tag-action-checks.mjs";
+import { runEditorChecks } from "./editor-checks.mjs";
+import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
+import { runShortcutChecks } from "./shortcut-checks.mjs";
+import { runManifestChecks } from "./manifest-checks.mjs";
+import { runFocusStabilityChecks } from "./focus-stability-checks.mjs";
+import { runSearchChecks } from "./search-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -26,6 +35,7 @@ const chrome = spawn(
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-features=Translate,OptimizationHints",
+    `--host-resolver-rules=MAP ${IMAGE_HOST} 127.0.0.1`,
     "about:blank",
   ],
   { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] },
@@ -122,7 +132,7 @@ function check(name, ok, details) {
 
 const { server, origin } = await startServer();
 // An explicit directory argument is loaded as is (its File Hub is not mocked).
-const extensionDir = process.argv[2] || createTestCopy({ label: "chrome", hubBaseUrl: `${origin}/hub/` });
+const extensionDir = process.argv[2] || createTestCopy({ label: "chrome", hubBaseUrl: `${origin}/hub/`, comfyBaseUrl: `${origin}/comfy` });
 try {
   await sleep(1500);
   const version = await send("Browser.getVersion");
@@ -237,21 +247,36 @@ try {
     open: (url) => openTab(url, `page ${new URL(url).pathname}`),
     evaluate: (handle, expression) => evaluate(handle.sessionId, expression),
     pointer,
+    // A fixed viewport size (CSS px), or the window's own size again with null.
+    setViewport: (handle, size) =>
+      size
+        ? send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false }, handle.sessionId)
+        : send("Emulation.clearDeviceMetricsOverride", {}, handle.sessionId),
     check,
     origin,
   };
   await runLayoutFixChecks(adapters);
   await runFocusModeChecks(adapters);
+  await runFocusStabilityChecks(adapters);
+  await runSearchChecks(adapters);
   await runAssetsChecks(adapters);
   await runPackBrowserChecks(adapters);
   await runSettingsChecks(adapters);
   await runPaletteChecks(adapters);
   await runTitleBarChecks(adapters);
+  await runAiImageChecks(adapters);
+  await runVideoChecks(adapters);
 
   // Popup page
   const popup = await openTab(`chrome-extension://${extensionId}/pages/extension-popup.html`, "popup");
   const popupState = await waitFor(popup.sessionId, PROBES.popupState, (state) => state && !/Checking/.test(state.updateStatus));
   check("Popup module loads; background answers check_updates", popupState && !/Could not contact/.test(popupState.updateStatus), popupState);
+  const newPill = await evaluate(popup.sessionId, PROBES.popupNewPill);
+  check(
+    'Popup: the update marker is a small lowercase "new" pill next to the card title',
+    newPill?.text === "new" && newPill.className === "new-pill" && newPill.fontSize === 10 && newPill.fontWeight <= 500 && newPill.height <= 16 && newPill.besideTitle,
+    newPill,
+  );
 
   await evaluate(popup.sessionId, PROBES.clickGlobalToggle);
   const hiddenDisplay = await waitFor(plain.sessionId, PROBES.hostDisplay, (display) => display === "none");
@@ -260,6 +285,18 @@ try {
   await evaluate(popup.sessionId, PROBES.clickGlobalToggle);
   const shownDisplay = await waitFor(plain.sessionId, PROBES.hostDisplay, (display) => display === "");
   check("Global toggle on shows tagger again", shownDisplay === "", shownDisplay);
+
+  // Context menu actions and right-click on tag chips (an extension page sends the menu message).
+  await runTagActionChecks({ ...adapters, extensionPage: popup });
+
+  // AI thresholds per tag group and the Settings layout (storage is read and restored from the popup page).
+  await runAiThresholdChecks({ ...adapters, extensionPage: popup });
+
+  // Default shortcuts and their one-time upgrade.
+  await runShortcutChecks({ ...adapters, extensionPage: popup });
+
+  // manifest.json: minimal permissions (granted as declared), Firefox id and update_url.
+  await runManifestChecks({ ...adapters, extensionPage: popup });
 
   // Editor modes
   await runPermissionPageChecks({
@@ -275,6 +312,8 @@ try {
     openDocs: (hash = "") => openTab(`chrome-extension://${extensionId}/pages/docs.html${hash}`, "docs"),
     evaluate: (handle, expression) => evaluate(handle.sessionId, expression),
     check,
+    setViewport: adapters.setViewport,
+    setReducedMotion: (handle, on) => send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: on ? "reduce" : "" }] }, handle.sessionId),
   });
 
   const editorUrl = (query) => `chrome-extension://${extensionId}/pages/palette-editor.html?${query}`;
@@ -295,6 +334,9 @@ try {
   const builtin = await openTab(editorUrl("packId=builtin-import"), "editor-builtin-import");
   const builtinState = await waitFor(builtin.sessionId, PROBES.editorState, (state) => state?.statusState === "error" || state?.status === "Ready");
   check("Editor: missing data/import.json fails gracefully", builtinState?.statusState === "error" && /no longer bundled/.test(builtinState.status) && builtinState.disabled === true, builtinState);
+
+  // Opening next to the tab, Revert, Save as new palette, per-mode toolbar.
+  await runEditorChecks({ openEditor: (query) => openTab(editorUrl(query), "editor-checks"), evaluate: adapters.evaluate, check, extensionPage: popup, contentPage: plain });
 
   await sleep(500);
 } catch (error) {

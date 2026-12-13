@@ -60,6 +60,20 @@ export const ICONS = Object.freeze({
   focus: "M2.5 5.5v-3h3m5 0h3v3m0 5v3h-3m-5 0h-3v-3",
   external: "M9 3h4v4M13 3 7 9M11 9v3.5H3.5v-8H7",
   eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  // AI suggestions (sparkle).
+  ai: "M7 2.5 8.2 5.8 11.5 7 8.2 8.2 7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12 10l.6 1.4 1.4.6-1.4.6L12 14l-.6-1.4-1.4-.6 1.4-.6z",
+  // Video controls (Focus Mode).
+  frameBack: "M10.5 4 6.5 8l4 4M5 4v8",
+  frameForward: "M5.5 4l4 4-4 4M11 4v8",
+  samplePrev: "M8 4 4 8l4 4M12 4 8 8l4 4",
+  sampleNext: "M4 4l4 4-4 4M8 4l4 4-4 4",
+  camera: "M2.5 5h2.5l1-1.5h4l1 1.5h2.5v7.5h-11zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  stop: "M4.5 4.5h7v7h-7z",
+  play: "M5 3.5v9l7.5-4.5z",
+  pause: "M5 3.5v9M11 3.5v9",
+  volume: "M2.5 6v4h2.5l3.5 3V3L5 6zM11 5.5a3.5 3.5 0 0 1 0 5",
+  muted: "M2.5 6v4h2.5l3.5 3V3L5 6zM10.5 6l3.5 4m0-4-3.5 4",
+  video: "M2 4h8.5v8H2zM10.5 7l3.5-2v6l-3.5-2",
   // QuickTag brand mark (same as the tagger header).
   brand: "M9.5 1.5 3.5 8h4L7 14.5 12.5 7h-4z",
 });

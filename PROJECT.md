@@ -17,26 +17,43 @@ source directory; `manifest.json` contains the shared browser configuration.
 - **Fuzzy search:** Find approximate matches. Keyboard controls include the
   arrow keys, Enter, and Escape; typing mode can start a search when focus is
   outside an editable field, including when the page uses an open shadow root.
+  The tagger and Focus Mode palettes share one search session
+  (`ui/palette-search.js`), so both search identically.
 - **AI image analysis:** Send an image to the local ComfyUI-WD14-Tagger
-  integration. Review progress, filter suggestions by confidence threshold,
-  and exclude selected tags. The confidence threshold is saved locally.
+  integration. Review progress, filter suggestions by a confidence threshold
+  per tag group (General, Character, with a Default fallback), and exclude
+  selected tags. The thresholds are saved locally.
+- **Quick tag actions:** Select text on a page and right-click: **Add to my
+  palette** puts the tags into the active pack's Inbox › Quick add category,
+  **Blacklist tag** adds them to the AI blacklist. Right-click a tag chip for
+  QuickTag's menu with the same actions for that tag. A toast reports each
+  result.
+- **Video analysis:** A site profile can point at a video. AI analysis then
+  samples one frame every N seconds (default 10 s, per-profile override),
+  sends the frames to ComfyUI one at a time, and combines their tags. Focus
+  Mode shows a player with frame stepping, the sampled frames, and manual
+  capture, removal, and re-analysis of frames.
 - **Configuration backup:** Export or import QuickTag settings, including tag
   packs, site profiles, the AI blacklist, window settings, and global
   visibility. Import replaces the current configuration.
 - **Restore defaults:** Clear saved extension data and restore the default
   values after the page is reloaded.
-- **Site profiles:** Configure CSS selectors for tag fields, images, and
-  source links, and the tag separator per site. The element picker
+- **Site profiles:** Configure CSS selectors for tag fields, images, videos,
+  and source links, and the tag separator per site. The element picker
   highlights the selected element; changes save into the site's profile.
 - **Toolbar popup:** Show or hide the tagger across all pages, check the
   ComfyUI connection and available updates, and open the About page. Global
   visibility changes apply immediately without reloading pages. A newer
-  version is indicated by a "NEW" badge.
+  version is indicated by a "NEW" badge on the toolbar icon and a small
+  lowercase "new" pill next to the popup's update card title.
 - **Palette editor:** Edit palette JSON with formatting support, word wrapping,
-  or the easier-to-read easyJson format.
+  or the easier-to-read easyJson format. Revert discards unsaved edits, and
+  Save as new palette stores the edits as a new pack without changing the
+  original. The same editor edits site profiles and the AI blacklist; it
+  opens in a tab next to the current one.
 - **Tab strips:** Group and category strips scroll with the mouse wheel or
   with arrow buttons that appear when the strip overflows.
-- **Focus Mode:** `Alt+A` opens a full-screen workspace with the page image
+- **Focus Mode:** `Ctrl+Shift+F` opens a full-screen workspace with the page image
   (fit or 1:1), a tag list with mutable badges, a Raw text view, sorting,
   deduplication, copy, and clear, and a full-height palette. The page's tag
   field follows live (two-way) unless Live sync is off. `Esc` closes menus and
@@ -65,12 +82,18 @@ source directory; `manifest.json` contains the shared browser configuration.
   effects** turns off blur, shadows, filters, transitions, and animations.
 - **Quick actions:** Copy tags, clear the tag field, and view the tag count.
 - **About and Docs pages:** About (`pages/about.html`) is a short overview
-  with the installed version and a link to Docs. Docs (`pages/docs.html`) is
+  with the version badge, "by ShowTimeFox" (linking to the project
+  website) next to the name, a preview of the tagger window next to the
+  title, links to Docs, and the support email (only on this page). The About
+  and Docs badges show the newest What's New version when it is ahead of
+  `manifest.json` (the version being developed, with its label in the
+  tooltip), otherwise the installed version (`scripts/docs/version.js`). Docs (`pages/docs.html`) is
   the user guide: a left sidebar with Getting Started, Tag Palette & AI
   Suggestions, Window Controls / Ghost Mode / Focus Mode, Site Profiles &
   Auto-Detect, Assets & File Hub, Troubleshooting, and What's New. Sections
   open by address (`docs.html#troubleshooting`), and a Troubleshooting
-  question by `docs.html#troubleshooting/<question id>`.
+  question by `docs.html#troubleshooting/<question id>`. Short demo clips
+  (palette search, Ghost Mode, Focus Mode) sit beside the feature text.
 - **Consistent interface:** The tagger, editor, About, and Docs pages use English
   labels, consistent control states, and lightweight SVG action icons. Themes
   retain their own color palettes and visual details.
@@ -82,6 +105,29 @@ source directory; `manifest.json` contains the shared browser configuration.
 - Optional: ComfyUI running locally at `http://127.0.0.1:8188`, with the
   [ComfyUI-WD14-Tagger](https://github.com/pythongosssss/ComfyUI-WD14-Tagger)
   custom node installed.
+
+## Permissions
+
+`manifest.json` declares only what runtime features use
+(`tools/browser-tests/manifest-checks.mjs` checks the exact lists, that each
+API is used, and that no code calls an API needing an undeclared permission):
+
+- `storage`: every saved setting (`chrome.storage.local`).
+- `alarms`: the six-hour update check (`background/updates.js`).
+- `contextMenus`: the selected-text menu items (`background/context-menus.js`).
+- Host `<all_urls>`: the content script runs on every page; the background
+  fetches page images for AI analysis without CORS, the update Gist
+  (`api.github.com`), and File Hub packages (any `downloadUrl` host); Firefox
+  users can withhold it, in which case File Hub asks again through
+  `pages/permissions.html`.
+- Host `http://127.0.0.1:8188/*` (`COMFYUI_BASE_URL`): ComfyUI, from the
+  background and the toolbar popup. Listed separately so Firefox users can
+  keep ComfyUI while withholding all-sites access.
+
+Not needed: `activeTab` (host access already covers the active tab),
+`tabs` (no code reads a tab's URL or title; `tabs.query`, `tabs.create`,
+and `tabs.sendMessage` work without it), `scripting`, `downloads`
+(downloads use `<a download>`).
 
 ## Load for development
 
@@ -143,30 +189,32 @@ if you need help.
 | --- | --- |
 | `manifest.json` | Manifest V3 configuration, shared permissions and resources, and browser-specific background settings. |
 | `assets/icon.png` | Icon used in the browser toolbar and extension popup. |
+| `assets/about/dock-preview.webp` | About page preview: the top part of the tagger window (2× pixels, transparent around it). The bottom fade is CSS (`mask-image` in `about.css`). |
+| `assets/docs/` | Docs demo clips: `<name>.webm` (VP9, muted, no audio track, looping) and `<name>-poster.webp` (the still for reduced motion and before playback). Listed with their pixel size in `DOC_DEMOS` (`scripts/docs/render.js`). |
 | `data/character.json` | Default Character Portrait tag pack. |
 | `data/anthro.json` | Default Anthro & Fursuit tag pack. |
-| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js`, `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), and `validation.js`. No DOM access at module level. |
+| `scripts/shared/` | ES modules used by every context: `constants.js` (storage keys, message actions, defaults), `storage.js`, `tags.js`, `palette.js`, `site-configs.js`, `shortcuts.js` (shortcut matching, formatting, and the default-shortcut upgrade), `focus-layout.js` (layout schema, presets, and layout editing), `file-hub.js` (File Hub catalogue and pack validation), `video-sampling.js` (sampling interval, frame times, tag aggregation), `tag-actions.js` (quick tag actions: selection parsing, Inbox › Quick add, blacklist; pure), `tag-action-storage.js` (saves them in storage), `editor-pages.js` (editor modes, editor addresses, and the tab placement next to the current tab), `ai-thresholds.js` (AI tag groups, threshold defaults, fallback, and validation), and `validation.js`. No DOM access at module level. |
 | `scripts/background.js` | Background entry module; registers event listeners. |
-| `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads). |
+| `scripts/background/` | `messages.js` (message router, opens extension pages), `updates.js` (update check and badge), `comfyui.js` (WD14 analysis), `file-hub.js` (File Hub catalogue and package downloads), `context-menus.js` (the "Add to my palette" and "Blacklist tag" menu items on selected text). |
 | `scripts/content.js` | Classic-script loader that imports `scripts/content/main.js`. |
-| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search). |
-| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js`, `ai-settings.js` (AI threshold), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js`, `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
+| `scripts/content/` | Tagger logic: `main.js` (startup order), `state.js` (shared runtime state), `events.js` (event bus), `visibility.js`, `page.js` (host page DOM and tag field), `site-profiles.js`, `palettes.js`, `fuzzy-search.js`, `config-backup.js`, `messaging.js`, `shortcut-defaults.js` (startup upgrade of saved shortcuts that equal old defaults), `focus-tags.js` (Focus Mode tag model and page sync), `file-hub.js` (File Hub install records), `pack-manager.js` (uninstall with undo, installed-pack search), `ai-analysis.js` (AI suggestions and analysis runs), `image-capture.js` (page image fallback for AI analysis), `media-analysis.js` (the AI button: image or video, start or stop), `video-analysis.js` (video frames, sampling runs, aggregation), `video-frames.js` (opening, seeking, and capturing video frames; no UI), `tag-actions.js` (context menu tag actions on the page, and the blacklist and quick-add actions the chip menu calls; no DOM). |
+| `scripts/content/ui/` | Tagger interface components: `shell.js` (Shadow DOM), `theme.js`, `tabs.js`, `palette-panel.js` (tag palettes and the "AI" group), `chips.js` (tag chips; right-click opens the chip menu), `chip-menu.js` (QuickTag's right-click menu on a tag chip: Blacklist tag, Add to my palette), `toast.js` (page toast for quick tag actions), `ai-settings.js` (Default and per-group AI thresholds; builds one row per `AI_TAG_GROUPS` entry), `video-settings.js` (video sampling interval), `settings-panel.js`, `quick-actions.js`, `element-picker.js`, `window-layout.js`, `window-controls.js`, `ghost-mode.js`, `status.js`, `scroll-arrows.js`, `dom.js` (safe element builder), `palette-search.js` (search session shared by the tagger and Focus Mode palettes), `shortcut-recorder.js`, `assets-panel.js` (Assets tab), `pack-browser.js` (pack switcher dropdown: search, uninstall), `pack-ghost-scroll.js` (wheel ghost scroll reel for the tagger and Focus Mode pack selectors, and its setting); Focus Mode: `focus-mode.js` (controller), `focus-topbar.js`, `focus-image.js` (preview panel), `zoom-view.js` (pan and zoom for the preview), `focus-video.js` (video and frame views, playback controls, frame strip), `focus-tags-panel.js`, `focus-palette.js`, `focus-layout-dialog.js`, `focus-layout-editor.js` (Customize), `focus-settings.js`. |
 | `scripts/extension-popup.js` | Toolbar popup module: global visibility, ComfyUI connectivity, and update checks. |
-| `scripts/about-page.js` | About page module: shows the installed version (`chrome.runtime.getManifest()`). |
+| `scripts/about-page.js` | About page module: fills the version badge (`docs/version.js`). |
 | `scripts/docs-page.js` | Docs page module: sidebar, one section at a time, `#section` and `#section/question` addresses, previous/next links. |
-| `scripts/docs/` | Docs content and rendering: `sections.js` (all Docs text as plain data: `DOCS_SECTIONS` and `RELEASES`; editing notes at the top) and `render.js` (blocks and inline `**bold**`, `` `code` ``, `[label](target)` to DOM with `createElement`/`textContent`). |
-| `scripts/palette-editor.js` | Editor page module: loads, validates, converts, and saves tag packs, site profiles, and the AI blacklist. |
-| `scripts/editor/` | Editor components: `easy-json.js` (easyJson format) and `code-editor.js` (line numbers and word wrap). |
+| `scripts/docs/` | Docs content and rendering: `sections.js` (all Docs text as plain data: `DOCS_SECTIONS` and `RELEASES`; editing notes at the top) `version.js` (the About and Docs version badge: the newest `RELEASES` entry while it is ahead of the manifest version), and `render.js` (blocks and inline `**bold**`, `` `code` ``, `[label](target)` to DOM with `createElement`/`textContent`; `{ demo }` blocks put a clip from `DOC_DEMOS` beside their text). |
+| `scripts/palette-editor.js` | Editor page entry: reads the mode from the address, picks the mode module, and wires the toolbar (Save, Save as new palette, Revert, Format, word wrap, easyJson), shortcuts, and the unsaved-changes warning. |
+| `scripts/editor/` | Editor components: `editor-session.js` (the lifecycle every mode shares: saved text, unsaved changes, status, parse errors, saving, Revert with confirmation), `palette-mode.js` (tag packs: JSON/easyJson, Save, Save as new palette), `settings-modes.js` (site profiles and AI blacklist), `easy-json.js` (easyJson format), and `code-editor.js` (line numbers and word wrap). |
 | `pages/extension-popup.html` | Toolbar popup for global visibility, ComfyUI status, updates, and the About link. |
-| `pages/palette-editor.html` | Palette and settings editor page. |
-| `pages/about.html` | Short About page: what QuickTag is, who it is for, highlights, version, and links to Docs. |
+| `pages/palette-editor.html` | Code/JSON editor page for tag packs, site profiles, and the AI blacklist. |
+| `pages/about.html` | Short About page: brand with "by ShowTimeFox", dock preview next to the title, what QuickTag is, who it is for, highlights, version, links to Docs, and the support email. |
 | `pages/docs.html` | Docs page shell; the content comes from `scripts/docs/sections.js`. |
-| `pages/popup.html` | Floating tagger interface template. |
+| `pages/popup.html` | Floating tagger interface template. The Settings tab is a list of `.lazymod-section` elements with `data-settings-section` (`profile`, `ai`, `appearance`, `window`, `focus`, `configuration`), each split into `.lazymod-settings-group` blocks with a `.lazymod-settings-group-label` and rows (`.lazymod-settings-control`: text left, control right). |
 | `styles/tagger.css` | Shared styles for the tagger and its overlays. |
-| `styles/extension-popup.css` | Toolbar popup styles. |
+| `styles/extension-popup.css` | Toolbar popup styles (including `.new-pill`, the low-profile update marker). |
 | `styles/palette-editor.css` | Palette editor styles. |
-| `styles/about.css` | About page styles and the shared base of the guide pages (colors, brand, buttons, code, footer). |
-| `styles/docs.css` | Docs page layout: sidebar (a scrolling row on narrow screens), sections, Troubleshooting questions, What's New. |
+| `styles/about.css` | About page styles and the shared base of the guide pages (colors, brand and author link, the hero with the faded dock preview, buttons, code, footer). |
+| `styles/docs.css` | Docs page layout: sidebar (a scrolling row on narrow screens), sections, feature text with demo clips, Troubleshooting questions, What's New, and the low-profile `.docs-new` "new in v…" heading marker. |
 | `styles/theme-dark.css` | Dark mode theme. |
 | `styles/theme-light.css` | Light mode theme. |
 | `styles/theme-femboy.css` | Femboy theme. |
@@ -176,6 +224,8 @@ if you need help.
 | `styles/theme-custom.css` | Base styles for the custom accent color theme. |
 | `README.md` | User guide, including the custom tag pack JSON format. |
 | `CHANGELOG.md` | Release and project change history. |
+| `tools/browser-tests/` | Real-browser test runners and checks (see its README). |
+| `tools/docs-media/` | Development tool, not packaged: `capture.mjs` regenerates the About preview and the Docs clips from the real extension in headless Chrome; `demo-page.mjs` serves the made-up demo page (SVG landscape, `#tags` field), the demo tag pack, and the in-browser encoder. |
 
 ## Architecture and data storage
 
@@ -193,7 +243,8 @@ if you need help.
   `content/state.js` and react to each other through `content/events.js`
   (`tagsChanged`, `extensionHidden`, `siteProfilesChanged`,
   `blacklistChanged`, `themeChanged`, `paletteChanged`, `focusModeChanged`,
-  `focusTagsChanged`) instead of importing each other.
+  `focusTagsChanged`, `aiSuggestionsChanged`, `videoFramesChanged`,
+  `tagActionDone`) instead of importing each other.
 - Interface elements are built with `document.createElement`, `textContent`,
   and explicit attributes. The packaged `pages/popup.html` template is parsed
   with `DOMParser`; no dynamic data is inserted as HTML.
@@ -230,7 +281,28 @@ if you need help.
 - Export includes entries from the extension's local storage. Import validates
   the file and replaces the saved entries. Restoring defaults clears extension
   storage and reloads the current page to apply the initial state.
-- The palette editor opens as an internal extension page. Its easyJson mode
+- The editor (`pages/palette-editor.html`) opens as an internal extension
+  page. The tagger opens it only through `requestEditor(mode, packId)`
+  (`content/messaging.js`), which sends `MESSAGE_ACTIONS.openEditor` with one
+  of `EDITOR_MODES` (`shared/editor-pages.js`: `palette` with a `packId`,
+  `site-configs`, `ai-blacklist`). The background builds the address with
+  `editorPagePath` (invalid requests are refused) and opens the tab at
+  `tabPlacementAfter(sender.tab)`: right after the tab that asked; without
+  a sender tab (e.g. the toolbar popup), after the active tab of the last
+  focused window; and if that place is refused or unknown, in the browser's
+  default place. The editor page reads its address with `readEditorQuery`.
+  All modes share `editor/editor-session.js`: the saved text is the
+  baseline (unsaved changes = the text differs from it), Save and Format
+  are disabled while loading or saving (shortcuts too), parse errors are
+  reported as "Invalid …: <message>", **Revert** asks once ("Discard
+  changes?", 5 s, Escape cancels) and puts the saved text back without
+  saving, and closing the tab with unsaved changes asks first. Palette
+  saves read `lazymod_global_palettes` again before writing, so packs added
+  meanwhile are kept; Save makes the edited pack active (as before). **Save
+  as new palette** stores the parsed pack under `createPackId("copy", …)`
+  with `uniquePackName` (`shared/palette.js`: "<name> (copy)", "(copy 2)",
+  …), makes it active, leaves the source pack untouched, and switches the
+  editor's address to the new pack. Its easyJson mode
   edits pack structure without requiring users to write JSON syntax by hand.
   Default packs are fetched from the two bundled JSON files on first
   initialization. A saved initialization marker prevents deleted default packs
@@ -238,6 +310,21 @@ if you need help.
 - ComfyUI analysis uses the `WD14Tagger|pysssss` node. The extension fetches
   the page image, uploads it to `/upload/image`, submits a workflow to `/prompt`,
   checks `/history` and `/queue`, and reads the resulting tags.
+- Getting the page image: `page.js` `getTargetImageSource()` returns the
+  image URL resolved against the page (`src`, else `currentSrc`, else the
+  source link or field) and the `<img>` showing it. The background script
+  (`background/comfyui.js`) fetches the URL first: it has host access, keeps
+  the original file, and rejects non-images (e.g. an HTML login page) and
+  files over `MAX_ANALYSIS_IMAGE_BYTES`. When that fails (HTTP error, network
+  error, `blob:` URL) its response has `imageFetchFailed`, and
+  `content/ai-analysis.js` asks `content/image-capture.js` for the image from
+  the page: a content-script `fetch()` (same-origin requests carry the page's
+  cookies), then a PNG copy of the loaded `<img>` through a canvas (scaled to
+  at most 2048 px; a cross-origin image without CORS taints the canvas and is
+  reported as such). The result goes back as a base64 data URL
+  (`imageData`). Each failed step is logged with the URL, the context
+  (background or content script), and the reason, and the final error names
+  all of them. `blob:` URLs skip the background fetch.
 - The ComfyUI address is `COMFYUI_BASE_URL` (`http://127.0.0.1:8188`) in
   `scripts/shared/constants.js`. Changing its host or port requires matching
   changes to `host_permissions` in `manifest.json`.
@@ -263,16 +350,57 @@ if you need help.
   auto-repeat (`event.repeat`): opening Focus Mode moves focus into the
   overlay, so the `keyup` of the same press arrives there and must not toggle
   again.
-- **Site profiles** (`content/site-profiles.js`). "Add profile for this site"
-  creates a profile keyed by `location.host` (port included) whose pattern
-  matches every page of that origin, starting from the `.*` selectors, and
-  puts it first so it wins on later loads. The active profile is kept while
-  it still matches the URL (`resolveActiveSiteKey`), so storage echoes and the
-  1.5 s page watcher cannot switch away from a profile the user just added.
-  `saveActiveProfileFields()` saves picks and the tag separator; on the `.*`
-  fallback it creates this site's profile first. (Before, the profile pattern
-  was host + path without the port, so it never matched on ports and only
-  matched one page, and picks on `.*` changed every site.)
+- Default shortcuts (`shared/constants.js`): Focus Mode `Ctrl+Shift+F`, close
+  `Esc`, ghost mode `Ctrl+Shift+L`. Defaults must not clash with browser or
+  OS shortcuts in Chrome or Firefox on Windows, Linux, or macOS (macOS
+  browsers use Command, so Control combinations are free there; Alt/Option
+  letters type characters or open menus). Version 1 defaults (`Alt+A`,
+  `Ctrl+Shift+G`) are in `LEGACY_DEFAULT_SHORTCUTS`. At startup,
+  `content/shortcut-defaults.js` calls `migrateShortcutDefaults`
+  (`shared/shortcuts.js`) once per `SHORTCUT_DEFAULTS_VERSION`, saved in
+  `lazymod_shortcut_defaults_version`: a saved shortcut equal to an old
+  default moves to the new default; any other saved shortcut is kept, and
+  so is a shortcut chosen after the upgrade. Changing a default later means
+  adding the old value to `LEGACY_DEFAULT_SHORTCUTS` and raising the version.
+- **Site profiles** (`content/site-profiles.js`, matching in
+  `shared/site-configs.js`). Profiles are checked in their saved order and the
+  first matching pattern wins; `.*` is only the fallback and is always listed
+  last (`orderSiteConfigs`). A profile with an invalid pattern never matches
+  (`profileMatchesUrl`) instead of stopping detection, and backups with
+  invalid patterns are rejected. **Add profile for** (`#lm-add-profile-scope`
+  and `#lm-add-current-site`) offers the scopes from `buildProfileScopes(url)`,
+  broadest first, each with a generated key and pattern (any scheme, exactly
+  this host and port):
+
+  | Scope | Key | Pattern after the host |
+  | --- | --- | --- |
+  | `site` (Whole site) | `host` | `(?:[/?#]\|$)` |
+  | `section` | `host/posts/*` | `/posts(?:[/?#]\|$)` |
+  | `similar` (Pages like this; only when a segment looks like an ID: digits, 8+ hex, UUID) | `host/posts/:id/edit` | `/posts/[^/?#]+/edit/?(?:[?#]\|$)` |
+  | `page` (This page only; query and hash ignored) | `host/posts/123/edit` | `/posts\/123\/edit/?(?:[?#]\|$)` |
+
+  Scopes whose key already exists are listed as "(saved)" or "(in use)" and
+  disabled; the first free scope is selected. `addProfileForCurrentPage(scope)`
+  copies the selectors, XPath mode, separator, and sampling interval of the
+  profile used on the page so far. `placeSiteProfile` inserts it before the
+  first profile that matches the page and is not more specific, else before
+  `.*`. Specificity (`patternSpecificity`) is the number of literal
+  characters a pattern requires (escapes count; classes and optional
+  characters do not), plus 0.5 for patterns ending at the path
+  (`/?(?:[?#]|$)`): page > similar > section > site for generated patterns,
+  and a reasonable estimate for hand-written ones. It is used only for
+  placement; detection always follows the saved order, which users can change
+  in **Edit profiles**. After adding, the active profile is detected from the
+  new order (a narrower existing profile can still win; the status says so).
+  The summary's **Also matches** row lists the other matching profiles in
+  order (`getMatchingProfileKeys`). Pages without a host get no scopes. The
+  active profile is kept while it still matches the URL
+  (`resolveActiveSiteKey`), so storage echoes and the 1.5 s page watcher
+  cannot switch away from a profile the user just added.
+  `saveActiveProfileFields()` saves picks and the tag separator into the
+  active profile; on the `.*` fallback it creates the Whole site profile
+  first (and refuses when a profile with that key exists but no longer
+  matches, instead of overwriting its pattern).
 - **Tag separator** (`tagSeparator` in a site profile, default a space;
   `shared/tags.js` `splitTagText` / `joinTags`). `page.js` reads and writes
   the tag field with it; whitespace separators split on any whitespace, other
@@ -285,14 +413,142 @@ if you need help.
   results are a virtual "AI" group placed first in the group tabs (category
   "Suggestions") once an analysis has run; selecting it is view state in each
   palette, never written to `lazymod_global_palettes`, so it cannot clash
-  with a pack group named "AI". The threshold control is in Settings
-  (`ui/ai-settings.js`).
+  with a pack group named "AI". The thresholds are set in Settings
+  (`ui/ai-settings.js`) and modeled in `shared/ai-thresholds.js`: the WD14
+  node has two tag groups with their own input, `general` (`threshold`) and
+  `character` (`character_threshold`), and returns only the tags above them
+  (no scores or groups), so each request carries `thresholds: { general,
+  character }`, resolved from the Default threshold (`lazymod_ai_threshold`,
+  the single value of earlier versions) and the per-group values
+  (`lazymod_ai_group_thresholds`; a missing group uses Default; while the key
+  is not saved, `DEFAULT_AI_GROUP_THRESHOLDS` = `{ character: 0.85 }`, the
+  node default QuickTag used before). The background script
+  (`background/comfyui.js`) rejects requests without a 0–1 value for every
+  group and maps them onto the node inputs. A run fixes its thresholds when
+  it starts (`beginAnalysisRun`), so all frames of a video use the same
+  values; re-analysis starts a new run with the current ones. Score lists
+  (`{ tag: score }`, no group) are filtered locally by Default. Values are
+  `AI_THRESHOLD_RANGE` (0.10–0.95, two decimals); invalid saved values fall
+  back to Default, and the backup import validates the group object
+  (`isValidGroupThresholds`). Every analysis is a run (`beginAnalysisRun`): a
+  newer run, Stop, or hiding the tagger makes the older run's answers be
+  ignored. A tag can carry a detail (`getSuggestionDetail`), shown as the chip
+  tooltip.
+- **Video analysis.** The analysis target (`page.js` `getAnalysisTarget()`)
+  is the profile's video (`videoSelector`; `.*` defaults to `video`, an empty
+  selector turns video off) when that selector is set explicitly (not the
+  default `video`), when there is no image, or when the video's rendered area
+  is at least the image's; otherwise the image. `content/media-analysis.js`
+  starts or stops the matching analysis from the AI buttons.
+  `content/video-analysis.js` holds the frames
+  (`{id, time, imageData, thumbnail, manual, status, tags, error, selected}`)
+  and emits `videoFramesChanged`. `startVideoAnalysis` opens a sampling
+  source (`video-frames.js` `openSamplingSource`): a hidden `<video>` copy of
+  an `http(s)`/`data:` source, so page playback is untouched; for `srcObject`,
+  `blob:` (MediaSource), or a copy that fails to load, the page video itself,
+  whose time and play state are restored on close. `shared/video-sampling.js`
+  `planSampleTimes` places frames in the middle of each interval, at most
+  `VIDEO_SAMPLING.maxFrames` (40, the interval widens for longer videos);
+  live or unseekable videos get one frame at the current time. Each frame is
+  seeked (10 s timeout), drawn to a canvas (JPEG, longest side at most
+  1280 px, plus a 160 px thumbnail), and sent to ComfyUI as `imageData`, one
+  request at a time. `aggregateFrameTags` combines the tags (most frames
+  first), with "In N of M frames" as the detail. A tainted canvas
+  (`SecurityError`, cross-origin video without CORS) retries once with a
+  `crossOrigin="anonymous"` copy; unreadable, unseekable, or unloaded frames
+  are skipped and noted. The run stops on an unreachable ComfyUI
+  (`comfyUnavailable` in the background response), a runtime error, or two
+  failed frames in a row. The interval is `lazymod_video_sample_interval`
+  (seconds, 1 to 3600, default 10; `ui/video-settings.js`), overridden by a
+  profile's `videoSampleInterval`.
+- **Focus Mode preview** (`ui/focus-image.js`). Image, video, and a
+  selected video frame share one viewport and one pan/zoom model
+  (`ui/zoom-view.js`): the media element is absolutely positioned and sized
+  from a scale; Fit (the whole media in the viewport, scaled down or up to
+  at most 8×) or 1:1 is the `imageZoom` pref; the
+  wheel zooms around the pointer, dragging pans (clamped), and the zoom
+  label or a double-click resets. The panel hands the video view a `stage`
+  (`show(media, width, height)`, `setSize`, `setMessage`); media shown
+  before stay attached but hidden.
+- **Focus Mode video view** (`ui/focus-video.js`), used when the analysis
+  target is a video. The video is a separate `<video>` (no native controls,
+  which would not follow zoom) with the same source or `srcObject` stream.
+  When it cannot play there (MediaSource `blob:` source, or a copy blocked
+  by the page's CSP or server), a canvas mirrors the page's player, drawn
+  each animation frame while it plays and on its media events, and the
+  controls drive the page's player; a short note in the panel header (its
+  tooltip has the reason) says so. Controls: Play/Pause, Stop (pause, back
+  to 0 when the duration is known), seek bar, mute, previous/next sampled
+  frame, 1/30 s steps, Capture frame (`captureFrame`, analyzed right away),
+  and Analyze video / Stop analysis. Clicking a frame in the strip switches
+  to the Frame view: its JPEG is decoded with `createImageBitmap` from a
+  Blob (a `data:` `<img>` would fall under the page's img-src CSP) onto a
+  canvas at the captured size, and the video is paused at that time. The
+  header's Video / Frame switch goes back and forth (the Frame button keeps
+  the last frame); in the Frame view, previous/next show the neighboring
+  frame, and Play, steps, and the seek bar return to the video. Removing the
+  shown frame returns to the video. Selected frames can be analyzed again
+  (`analyzeFrames`) or removed (`removeFrames`, recombined without a
+  request). Playback pauses and the mirror stops when Focus Mode closes.
+- **Quick tag actions.** `background/context-menus.js` creates two top-level
+  items for the `selection` context, **Add to my palette**
+  (`lazymod-quick-add`) and **Blacklist tag** (`lazymod-blacklist-tag`), on
+  install and on startup (`removeAll` first; menus persist differently per
+  browser). Browsers show several items of one extension under its name;
+  QuickTag adds no submenu of its own. A click is sent to the tab's top frame
+  (`MESSAGE_ACTIONS.tagAction`); `content/tag-actions.js` reads the page's own
+  selection when it equals `selectionText` (which has line breaks collapsed
+  in some browsers), splits it with `splitSelectionTags` (lines and commas,
+  then the site profile's separator), saves through
+  `shared/tag-action-storage.js`, and answers `{ handled: true }`. Without an
+  answer (no content script on that page), the background saves with the
+  default separator and logs the result. **Add to my palette** reads
+  `lazymod_global_palettes`, adds tags not yet anywhere in the active pack to
+  group `Inbox` › category `Quick add` (`QUICK_ADD_GROUP`,
+  `QUICK_ADD_CATEGORY`; the group is appended last when missing), and creates
+  a "My tags" pack when there is none. **Blacklist tag** appends to
+  `lazymod_global_ai_blacklist`. At most `MAX_ACTION_TAGS` (100) tags per
+  action. Open tabs update through their storage listeners (palettes, AI
+  suggestions via `blacklistChanged`). Right-click on a tag chip
+  (`ui/chips.js`) opens `ui/chip-menu.js`, QuickTag's own menu at the pointer
+  (the native menu is suppressed): **Blacklist tag** calls `blacklistTags`
+  (disabled as "Already blacklisted" for listed tags), and **Add to my
+  palette** calls `quickAddTags` (only for tags not in the active pack). It is
+  appended last in the shadow root (above Focus Mode), clamped to the
+  viewport, and closes on a choice, outside pointerdown or right-click,
+  Escape, scroll, wheel outside, resize, window blur, or `extensionHidden`.
+  While it is open `state.chipMenuOpen` is set, so Focus Mode's Escape
+  shortcut leaves Focus Mode open. Each result is emitted as
+  `tagActionDone` and shown by `ui/toast.js`, a fixed toast in the shadow root
+  outside the tagger window (moved last on every message, so it is above
+  Focus Mode); it is not visible while QuickTag is hidden on all pages.
 - **Palettes** in the tagger and Focus Mode share one structure: group tabs,
   category sub-tabs, or Flat view (category labels with all tags of the
   group; Focus Mode saves it as the `paletteFlat` pref), and **+ All** on the
   visible tags. Focus Mode palette chips add or remove tags (no muting; mute
   on the badges). In the tagger, the Tagging view is a flex column and the
   chips take the free height (`#lm-user-chips` `flex: 1 1 0`).
+- **Palette search** (`ui/palette-search.js`, one `createPaletteSearch()`
+  per palette): the query, the highlighted result, and the keys are shared
+  by the tagger and Focus Mode. Results come from `searchActivePack`
+  (`fuzzy-search.js`: best 60, lower score first, ties A–Z); a query that
+  `formatTag` empties (only spaces) is no search. In the search field ↑/↓
+  move the highlight (wrapping), Enter adds the highlighted tag, and Escape
+  clears a non-empty search. Type-to-search builds the query from printable
+  keys outside editable fields (Backspace deletes; the buffer restarts after
+  1 s). Each palette supplies the rest: the tagger adds with `addTagToMain`,
+  listens on `document` (capture) and is off while Focus Mode is open, and
+  also swallows Escape in its empty search field. Focus Mode adds with
+  `addTags` (a muted tag becomes active), listens on the overlay root before
+  Focus Mode's key isolation (a used key, such as Escape clearing the
+  search, never reaches the close shortcut) and on `document` (capture) for
+  keys that land outside the overlay while it is open (focus falls out when a
+  clicked badge is redrawn; with strict capture the shortcut still goes
+  first), lets Escape in an empty search
+  close Focus Mode, and leaves alone a bare-key close shortcut
+  (`api.isCloseShortcut`), Space on a focused button or video, the open chip
+  menu, and a palette hidden by the layout. The AI button clears the search
+  in both.
 - **Title bar drag** (`initDragging` in `ui/window-controls.js`): pointer
   events; presses on controls (checked along the event path, so a button's
   icon counts) never drag; a drag starts after 4 px; positions come from the
@@ -352,6 +608,11 @@ if you need help.
   memory only. The page's tag field always holds the active tags in list
   order; with live sync on, changes are written immediately and page edits
   are merged back through `tagsChanged`.
+- Muting must not move the Focus Mode layout (`ui/focus-topbar.js`): the
+  count always reads "N active · M muted" with tabular digits, and
+  "Unapplied changes" is laid out whenever **Apply to page** is shown and
+  only hidden with `visibility` (`.is-clean`) while nothing is dirty. Palette
+  chips and badges keep their size in every state.
 - **Assets (File Hub).** The catalogue (`GET api/v1/packages?app=quicktag`)
   is requested only when the Assets tab is first opened or **Refresh** is
   selected, never at page load. All File Hub requests run in the background
@@ -463,7 +724,7 @@ if you need help.
   pointer movement, fades it out (`is-closing`: opacity, 150 ms ease-out); a
   choice, `Escape`, a `pointerdown` outside, opening the dropdown, hiding the
   extension, or turning the setting off close it at once. Setting:
-  **Settings › Interface › Ghost scroll on the pack selector**
+  **Settings › Window & controls › Ghost scroll on the pack selector**
   (`lazymod_ghost_scroll`, on unless `false`), applied immediately and in
   every tab through storage change events; when it is off, wheel events over
   the switcher are left alone.
@@ -497,6 +758,13 @@ if you need help.
   - A `<style>` element must already contain its CSS when it is inserted
     (`style-src-elem`); `ui/theme.js` creates a new, filled element for each
     theme change.
+- `content_security_policy.extension_pages` is set to
+  `script-src 'self'; object-src 'self'` (Chrome's MV3 default). Firefox's own
+  MV3 default adds `upgrade-insecure-requests`, which turned the background
+  script's `fetch()` of `http://` page images into `https://` requests; on
+  hosts without HTTPS they failed with "NetworkError when attempting to fetch
+  resource". (Loopback addresses such as the ComfyUI server were never
+  upgraded.)
 - For a missing packaged file, Chrome rejects `fetch()`, while Firefox
   resolves it and rejects while the body is read (`AbortError`). Handle both
   when fetching optional files.
@@ -515,6 +783,16 @@ development; the next version is listed as `[x.y.z] - Unreleased` in
 changelog entry, publish the GitHub release, and only then update `version`
 in the Gist's `update.json`. If the Gist is updated first, installed copies
 show a "NEW" badge that links to a release that does not exist yet.
+
+Firefox self-distributed updates: `browser_specific_settings.gecko` sets the
+add-on `id` (`quicktag@lazymod.app`) and `update_url`, which points to
+`firefox-updates.json` in the same Gist (HTTPS). Firefox reads it only for a
+signed `.xpi` installed outside addons.mozilla.org (a temporary add-on from
+`about:debugging` ignores it). The file uses Firefox's update manifest format;
+`docs/firefox-updates.example.json` is a template. When releasing, attach the
+signed `.xpi` to the GitHub release, then add the version and its
+`update_link` (HTTPS) to `firefox-updates.json` together with `update.json`.
+Keep the `id` stable: Firefox treats a new id as a different add-on.
 
 ## Validation
 
@@ -538,9 +816,20 @@ They cover loading, the strict-CSP page, the tagger, Focus Mode, the Assets
 tab (against a local mock File Hub), the pack switcher (real mouse and wheel
 input, search, native dropdown scrolling, wheel ghost scroll and its setting,
 uninstall and undo), the background script, the popup, and
-the editor. Then load the repository root in each target
-browser for the manual checks listed in that README. Full AI analysis testing
-requires a running ComfyUI instance with the WD14 node installed.
+the editor, and AI analysis against a local mock ComfyUI (including images
+that need the page fallback and an `http://` image on a non-loopback host),
+and video analysis (a WebM generated in the browser: the picker and interval
+setting, automatic sampling, Stop, the Focus Mode video view (Play/Stop, frame
+steps, the Video / Frame switch, Fit / 1:1 / wheel zoom, capture, removal),
+CORS and non-CORS cross-origin videos, a live stream, and a MediaSource
+stream shown through the mirrored page player), and quick tag actions
+(the context menu items exist; their messages add to Inbox › Quick add and
+the AI blacklist with duplicate and empty-selection results and a toast;
+the chip menu on AI chips in the tagger and Focus Mode: its items, focus,
+closing on Escape, outside click, and scroll, and both actions).
+Then load the repository root in each target browser for the manual checks
+listed in that README. Analysis with a real WD14 model still requires a
+running ComfyUI instance with the WD14 node installed.
 
 ## Documentation maintenance
 
@@ -564,3 +853,31 @@ implementation and omit cosmetic changes that do not affect use or maintenance.
   file, module, storage, or API names; use the labels users see in the
   interface. The browser tests reject a few internal terms in Docs text.
 - Keep section ids stable; About and the Troubleshooting deep links use them.
+- **Support email** (`techfox.support@proton.me`) is shown only on the About
+  page ("Need a hand?"), never in the Docs or `README.md`; the browser tests
+  check all three.
+- **Version badge:** don't bump `manifest.json` to change it. While
+  `RELEASES[0]` (What's New) is ahead of the manifest, both badges show it
+  with its label ("In development"); after the release bump they show the
+  installed version again. The About check also requires the manifest, the
+  newest What's New entry, and the top CHANGELOG entry to agree: "Unreleased"
+  with "In development" during development, a date and a month label once
+  released.
+- **Demo clips and the About preview** are recorded, never hand-edited:
+  `node tools/docs-media/capture.mjs` (or one name: `dock-preview`,
+  `palette-search`, `focus-mode`, `ghost-mode`) loads a temporary copy of the
+  extension into headless Chrome, scripts the feature on a local demo page,
+  records it with the DevTools screencast (a pointer and click ripples are
+  drawn in), and encodes it in the browser (canvas + `MediaRecorder`, VP9
+  WebM; no ffmpeg). It writes only `assets/about/` and `assets/docs/`. Keep a
+  clip short (under ~15 s) and small (well under 1 MB). A new clip is a
+  function in `capture.mjs`, an entry in `DOC_DEMOS` with its size, and a
+  `{ demo, caption, blocks }` block in `sections.js`; recapture after visible
+  UI changes.
+- **Media playback** (`render.js`): only names in `DOC_DEMOS`, only from
+  `assets/docs/`; `muted`, `loop`, `playsinline`, `preload="metadata"`, no
+  picture-in-picture or casting. A clip plays only while at least a third
+  of it is on screen (one `IntersectionObserver`) and pauses otherwise. With
+  `prefers-reduced-motion: reduce` it stays on its poster with play controls,
+  and the page follows changes to that setting live. A clip that fails to
+  load keeps its poster without controls.

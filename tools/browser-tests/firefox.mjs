@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { startServer, PROBES, sleep } from "./pages.mjs";
+import { startServer, PROBES, sleep, IMAGE_HOST } from "./pages.mjs";
 import { browserPath, makeTempDir, cleanupTempDirs, createTestCopy, reportResults } from "./config.mjs";
 import { runLayoutFixChecks } from "./checks.mjs";
 import { runFocusModeChecks } from "./focus-checks.mjs";
@@ -14,6 +14,15 @@ import { runAboutChecks } from "./about-checks.mjs";
 import { runSettingsChecks, runPermissionPageChecks } from "./settings-checks.mjs";
 import { runPaletteChecks } from "./palette-checks.mjs";
 import { runTitleBarChecks } from "./titlebar-checks.mjs";
+import { runAiImageChecks } from "./ai-image-checks.mjs";
+import { runVideoChecks } from "./video-checks.mjs";
+import { runTagActionChecks } from "./tag-action-checks.mjs";
+import { runEditorChecks } from "./editor-checks.mjs";
+import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
+import { runShortcutChecks } from "./shortcut-checks.mjs";
+import { runManifestChecks } from "./manifest-checks.mjs";
+import { runFocusStabilityChecks } from "./focus-stability-checks.mjs";
+import { runSearchChecks } from "./search-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -31,6 +40,8 @@ fs.writeFileSync(
     `user_pref("datareporting.policy.dataSubmissionEnabled", false);`,
     `user_pref("browser.aboutwelcome.enabled", false);`,
     `user_pref("app.update.disabledForTesting", true);`,
+    // Resolves the AI checks' image host to 127.0.0.1.
+    `user_pref("network.dns.localDomains", ${JSON.stringify(IMAGE_HOST)});`,
   ].join("\n"),
 );
 
@@ -109,7 +120,7 @@ const results = [];
 const check = (name, ok, details) => results.push({ name, ok: Boolean(ok), details });
 const { server, origin } = await startServer();
 // An explicit directory argument is loaded as is (its File Hub is not mocked).
-const extensionDir = process.argv[2] || createTestCopy({ label: "firefox", hubBaseUrl: `${origin}/hub/`, exposePages: true });
+const extensionDir = process.argv[2] || createTestCopy({ label: "firefox", hubBaseUrl: `${origin}/hub/`, comfyBaseUrl: `${origin}/comfy`, exposePages: true });
 
 try {
   const session = await send("session.new", { capabilities: {} });
@@ -206,14 +217,20 @@ try {
         { type: "wheel", id: "wheel", actions: [{ type: "scroll", x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY }] },
       ]),
   };
-  const adapters = { open: (url) => openTab(url), evaluate, pointer, check, origin };
+  // A fixed viewport size (CSS px), or the window's own size again with null.
+  const setViewport = (context, size) => send("browsingContext.setViewport", { context, viewport: size ? { width: size.width, height: size.height } : null });
+  const adapters = { open: (url) => openTab(url), evaluate, pointer, setViewport, check, origin };
   await runLayoutFixChecks(adapters);
   await runFocusModeChecks(adapters);
+  await runFocusStabilityChecks(adapters);
+  await runSearchChecks(adapters);
   await runAssetsChecks(adapters);
   await runPackBrowserChecks(adapters);
   await runSettingsChecks(adapters);
   await runPaletteChecks(adapters);
   await runTitleBarChecks(adapters);
+  await runAiImageChecks(adapters);
+  await runVideoChecks(adapters);
 
   // BiDi refuses direct navigation to moz-extension:// URLs, so a web page
   // navigates there itself (the test copy exposes these pages as WAR).
@@ -226,6 +243,12 @@ try {
   const popup = await openExtensionPage("pages/extension-popup.html");
   const popupState = await waitFor(popup, PROBES.popupState, (state) => state && state.updateStatus && !/Checking/.test(state.updateStatus), 15000);
   check("Popup module loads; background answers check_updates", popupState && popupState.updateStatus && !/Could not contact/.test(popupState.updateStatus), popupState);
+  const newPill = await evaluate(popup, PROBES.popupNewPill);
+  check(
+    'Popup: the update marker is a small lowercase "new" pill next to the card title',
+    newPill?.text === "new" && newPill.className === "new-pill" && newPill.fontSize === 10 && newPill.fontWeight <= 500 && newPill.height <= 16 && newPill.besideTitle,
+    newPill,
+  );
 
   await evaluate(popup, PROBES.clickGlobalToggle);
   const hiddenDisplay = await waitFor(plain, PROBES.hostDisplay, (display) => display === "none");
@@ -235,6 +258,18 @@ try {
   const shownDisplay = await waitFor(plain, PROBES.hostDisplay, (display) => display === "");
   check("Global toggle on shows tagger again", shownDisplay === "", shownDisplay);
 
+  // Context menu actions and right-click on tag chips (an extension page sends the menu message).
+  await runTagActionChecks({ ...adapters, extensionPage: popup });
+
+  // AI thresholds per tag group and the Settings layout (storage is read and restored from the popup page).
+  await runAiThresholdChecks({ ...adapters, extensionPage: popup });
+
+  // Default shortcuts and their one-time upgrade.
+  await runShortcutChecks({ ...adapters, extensionPage: popup });
+
+  // manifest.json: minimal permissions (granted as declared), Firefox id and update_url.
+  await runManifestChecks({ ...adapters, extensionPage: popup });
+
   await runPermissionPageChecks({
     openPage: (query) => openExtensionPage(`pages/permissions.html?${query}`),
     evaluate,
@@ -243,7 +278,7 @@ try {
     origin,
     realGesture: false,
   });
-  await runAboutChecks({ openAbout: () => openExtensionPage("pages/about.html"), openDocs: (hash = "") => openExtensionPage(`pages/docs.html${hash}`), evaluate, check });
+  await runAboutChecks({ openAbout: () => openExtensionPage("pages/about.html"), openDocs: (hash = "") => openExtensionPage(`pages/docs.html${hash}`), evaluate, check, setViewport });
 
   const editorUrl = (query) => `${base}/pages/palette-editor.html?${query}`;
   const palette = await openExtensionPage(`pages/palette-editor.html?packId=default-character`);
@@ -260,6 +295,9 @@ try {
   const builtin = await openExtensionPage("pages/palette-editor.html?packId=builtin-import");
   const builtinState = await waitFor(builtin, PROBES.editorState, (state) => state?.statusState === "error" || state?.status === "Ready");
   check("Editor: missing data/import.json fails gracefully", builtinState?.statusState === "error" && /no longer bundled/.test(builtinState.status) && builtinState.disabled === true, builtinState);
+
+  // Opening next to the tab, Revert, Save as new palette, per-mode toolbar.
+  await runEditorChecks({ openEditor: (query) => openExtensionPage(`pages/palette-editor.html?${query}`), evaluate, check, extensionPage: popup, contentPage: plain });
   await sleep(500);
 } catch (error) {
   check("Harness completed", false, error.stack);

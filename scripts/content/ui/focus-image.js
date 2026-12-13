@@ -1,214 +1,160 @@
-// Focus Mode image preview: the page image found by the site profile.
+// Focus Mode preview panel: the page image found by the site profile, or,
+// when AI analysis works on the page video (getAnalysisTarget), the video
+// view (focus-video.js), which shows the video or a selected frame here.
 //
-// One view model for every zoom level: the image is absolutely positioned
-// and sized from `view.scale` (displayed px per image px) and `view.x/y`.
-// - Fit (default) starts at the scale that fits the panel (never upscaled);
-//   1:1 starts at the natural size.
-// - The mouse wheel zooms around the pointer; dragging pans. Wheel events
-//   are only handled inside the image area (never the page or panel).
-// - Fit, 1:1, double-click, and the zoom label reset the view, so it can't
-//   get stuck; pan is clamped so the image always stays in view.
+// Image, video, and frame share one viewport and one pan/zoom model
+// (zoom-view.js): Fit or 1:1 (the `imageZoom` pref), wheel zoom around the
+// pointer, drag to pan, and the zoom label or a double-click to reset.
 //
-// The preview is an <img> in the page's document, so the page's CSP
+// The image preview is an <img> in the page's document, so the page's CSP
 // (img-src) and the image server's rules apply exactly as for the page
 // itself; a blocked or failed load shows a message instead.
-import { getTargetImageURL } from "../page.js";
+import { getAnalysisTarget, getExplicitVideoSelector } from "../page.js";
 import { el, button, ICONS } from "./dom.js";
-
-const MAX_SCALE = 8;
-const WHEEL_ZOOM_SPEED = 0.0015;
+import { createFocusVideoView } from "./focus-video.js";
+import { createZoomView } from "./zoom-view.js";
 
 export function createFocusImagePanel(api) {
-  const image = el("img", { className: "lm-focus-image", attrs: { alt: "Image from this page", decoding: "async", draggable: "false" } });
+  const image = el("img", { className: "lm-focus-media lm-focus-image", attrs: { alt: "Image from this page", decoding: "async", draggable: "false" } });
   const message = el("p", { className: "lm-focus-empty", hidden: true });
-  const viewport = el("div", { className: "lm-focus-image-viewport", attrs: { title: "Scroll to zoom, drag to move, double-click to reset" } }, [image, message]);
+  const viewport = el("div", { className: "lm-focus-image-viewport", attrs: { title: "Scroll to zoom, drag to move, double-click to reset" } }, [message]);
   const dimensions = el("span", { className: "lm-focus-meta", attrs: { "aria-live": "polite" } });
   const zoomLabel = el("button", { className: "lazymod-btn lm-focus-zoom-label", text: "100%", title: "Reset zoom and position", attrs: { type: "button" } });
-  const fitButton = button("Fit", { iconPath: ICONS.fit, title: "Fit the image to the panel" });
-  const actualButton = button("1:1", { iconPath: ICONS.actual, title: "Show the image at its natural size" });
+  const fitButton = button("Fit", { iconPath: ICONS.fit, title: "Fit to the panel" });
+  const actualButton = button("1:1", { iconPath: ICONS.actual, title: "Show at the natural size" });
   const reloadButton = button("", { iconPath: ICONS.sync, className: "lazymod-btn lm-focus-icon-btn", title: "Find the page image again", attrs: { "aria-label": "Find the page image again" } });
 
+  const zoom = createZoomView(viewport, {
+    getMode: () => api.getPrefs().imageZoom,
+    onChange: (scale) => {
+      zoomLabel.textContent = scale === null ? "100%" : `${Math.round(scale * 100)}%`;
+      zoomLabel.disabled = fitButton.disabled = actualButton.disabled = scale === null;
+    },
+  });
+
+  /**
+   * What the viewport shows: one media element (or a message). The video view
+   * uses it too. Media shown before stay attached but hidden (the player keeps
+   * its state while a frame is shown).
+   */
+  let shownMedia = null;
+  const stage = {
+    show(media, width, height) {
+      if (media.parentNode !== viewport) viewport.prepend(media);
+      shownMedia = media;
+      viewport.querySelectorAll(".lm-focus-media").forEach((item) => (item.hidden = item !== media));
+      stage.setMessage("");
+      dimensions.textContent = width && height ? `${width} × ${height} px` : "";
+      zoom.setMedia(media, width, height);
+    },
+    setSize(width, height) {
+      dimensions.textContent = width && height ? `${width} × ${height} px` : "";
+      zoom.setSize(width, height);
+    },
+    /** A message instead of the media (an empty text shows the media again). */
+    setMessage(text) {
+      message.textContent = text;
+      message.hidden = !text;
+      if (shownMedia) shownMedia.hidden = Boolean(text);
+      if (text) {
+        dimensions.textContent = "";
+        zoom.clear();
+      }
+    },
+    clear(text) {
+      viewport.querySelectorAll(".lm-focus-media").forEach((item) => (item.hidden = true));
+      shownMedia = null;
+      stage.setMessage(text);
+      zoom.clear();
+    },
+  };
+
+  const title = el("h2", { className: "lazymod-title", text: "Image" });
+  const videoView = createFocusVideoView(api, stage);
   const element = el("section", { className: "lm-focus-panel lm-focus-image-panel", attrs: { "aria-label": "Image preview" } }, [
     el("div", { className: "lm-focus-panel-header" }, [
-      el("h2", { className: "lazymod-title", text: "Image" }),
+      el("div", { className: "lm-focus-preview-heading" }, [title, videoView.headerControls]),
       el("div", { className: "lm-focus-toolbar" }, [dimensions, zoomLabel, fitButton, actualButton, reloadButton]),
     ]),
     viewport,
+    videoView.element,
   ]);
 
   let currentUrl = null;
-  const view = { scale: 1, x: 0, y: 0, ready: false, drag: null };
 
-  function showMessage(text) {
-    message.textContent = text;
-    message.hidden = !text;
-    image.hidden = Boolean(text);
-    viewport.classList.toggle("has-image", !text);
+  function applyZoomMode() {
+    const mode = api.getPrefs().imageZoom;
+    viewport.dataset.zoom = mode;
+    fitButton.setAttribute("aria-pressed", String(mode === "fit"));
+    actualButton.setAttribute("aria-pressed", String(mode === "actual"));
   }
 
-  const natural = () => ({ width: image.naturalWidth || 0, height: image.naturalHeight || 0 });
-
-  function fitScale() {
-    const { width, height } = natural();
-    if (!width || !height || !viewport.clientWidth || !viewport.clientHeight) return 1;
-    return Math.min(1, viewport.clientWidth / width, viewport.clientHeight / height);
+  function setZoomMode(mode) {
+    api.setPref("imageZoom", mode);
+    applyZoomMode();
+    zoom.reset();
   }
 
-  /** Keeps the image in view: centered when smaller than the panel, edges never inside when larger. */
-  function clampPosition() {
-    const { width, height } = natural();
-    const shownWidth = width * view.scale;
-    const shownHeight = height * view.scale;
-    const clampAxis = (offset, shown, space) => (shown <= space ? (space - shown) / 2 : Math.min(0, Math.max(space - shown, offset)));
-    view.x = clampAxis(view.x, shownWidth, viewport.clientWidth);
-    view.y = clampAxis(view.y, shownHeight, viewport.clientHeight);
-  }
-
-  function applyView() {
-    if (!view.ready) return;
-    clampPosition();
-    const { width, height } = natural();
-    image.style.width = `${width * view.scale}px`;
-    image.style.height = `${height * view.scale}px`;
-    image.style.transform = `translate(${view.x}px, ${view.y}px)`;
-    zoomLabel.textContent = `${Math.round(view.scale * 100)}%`;
-    viewport.classList.toggle("can-pan", width * view.scale > viewport.clientWidth + 0.5 || height * view.scale > viewport.clientHeight + 0.5);
-  }
-
-  /** Back to the selected mode's start: fit (or 1:1), centered. */
-  function resetView() {
-    const zoom = api.getPrefs().imageZoom;
-    view.scale = zoom === "actual" ? 1 : fitScale();
-    // Top-left for a larger image; clampPosition centers a smaller one.
-    view.x = 0;
-    view.y = 0;
-    applyView();
-  }
-
-  function applyZoom() {
-    const zoom = api.getPrefs().imageZoom;
-    viewport.dataset.zoom = zoom;
-    fitButton.setAttribute("aria-pressed", String(zoom === "fit"));
-    actualButton.setAttribute("aria-pressed", String(zoom === "actual"));
-  }
-
-  function setZoom(zoom) {
-    api.setPref("imageZoom", zoom);
-    applyZoom();
-    resetView();
-  }
-
-  /** Zooms to `scale`, keeping the image point under (clientX, clientY) in place. */
-  function zoomAt(scale, clientX, clientY) {
-    const rect = viewport.getBoundingClientRect();
-    const pointX = clientX - rect.left;
-    const pointY = clientY - rect.top;
-    const minScale = Math.min(fitScale(), 1);
-    const next = Math.min(MAX_SCALE, Math.max(minScale, scale));
-    view.x = pointX - ((pointX - view.x) * next) / view.scale;
-    view.y = pointY - ((pointY - view.y) * next) / view.scale;
-    view.scale = next;
-    applyView();
+  function setMode(mode) {
+    const isVideo = mode === "video";
+    element.dataset.mode = mode;
+    element.setAttribute("aria-label", isVideo ? "Video" : "Image preview");
+    title.textContent = isVideo ? "Video" : "Image";
+    reloadButton.title = isVideo ? "Find the page video again" : "Find the page image again";
+    reloadButton.setAttribute("aria-label", reloadButton.title);
   }
 
   function refresh() {
-    applyZoom();
-    const url = getTargetImageURL();
+    applyZoomMode();
+    const target = getAnalysisTarget();
+    if (target?.kind === "video") {
+      if (element.dataset.mode !== "video") currentUrl = null;
+      setMode("video");
+      videoView.show(target.video);
+      return;
+    }
+    if (element.dataset.mode === "video") {
+      videoView.hide();
+      stage.clear("");
+    }
+    setMode("image");
+    const url = target?.image.url;
     if (!url) {
       currentUrl = null;
-      view.ready = false;
       image.removeAttribute("src");
-      dimensions.textContent = "";
-      showMessage("No image found on this page. Set the image selector with Pick element in Settings.");
+      const videoSelector = getExplicitVideoSelector();
+      stage.clear(
+        videoSelector
+          ? `No image or video found on this page: this profile's video selector (${videoSelector}) and image selector match nothing. Pick them again in Settings.`
+          : "No image found on this page. Set the image selector with Pick element in Settings.",
+      );
       return;
     }
     if (url === currentUrl && image.complete && image.naturalWidth) {
-      resetView();
+      stage.show(image, image.naturalWidth, image.naturalHeight);
       return;
     }
     currentUrl = url;
-    view.ready = false;
+    // The image stays in the viewport while it loads; its size is known on load.
+    stage.show(image, 0, 0);
     dimensions.textContent = "Loading…";
-    showMessage("");
     image.src = url;
   }
 
   image.addEventListener("load", () => {
-    dimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight} px`;
-    showMessage("");
-    view.ready = true;
-    resetView();
+    if (element.dataset.mode === "image") stage.show(image, image.naturalWidth, image.naturalHeight);
   });
   image.addEventListener("error", () => {
-    view.ready = false;
-    dimensions.textContent = "";
-    showMessage("The image could not be loaded here. The page's security policy or the image server may block it.");
+    if (element.dataset.mode === "image") stage.setMessage("The image could not be loaded here. The page's security policy or the image server may block it.");
   });
 
-  viewport.addEventListener(
-    "wheel",
-    (event) => {
-      if (!view.ready || image.hidden) return;
-      event.preventDefault();
-      const pixels = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * viewport.clientHeight : event.deltaY;
-      zoomAt(view.scale * Math.exp(-pixels * WHEEL_ZOOM_SPEED), event.clientX, event.clientY);
-    },
-    { passive: false },
-  );
-
-  viewport.addEventListener("pointerdown", (event) => {
-    if (!view.ready || image.hidden || event.button !== 0) return;
-    event.preventDefault();
-    view.drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: view.x, y: view.y };
-    try {
-      viewport.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic pointers cannot be captured; dragging still works inside the panel.
-    }
-    viewport.classList.add("is-dragging");
-  });
-  viewport.addEventListener("pointermove", (event) => {
-    if (!view.drag || event.pointerId !== view.drag.pointerId) return;
-    view.x = view.drag.x + event.clientX - view.drag.startX;
-    view.y = view.drag.y + event.clientY - view.drag.startY;
-    applyView();
-  });
-  const endDrag = (event) => {
-    if (!view.drag || event.pointerId !== view.drag.pointerId) return;
-    view.drag = null;
-    viewport.classList.remove("is-dragging");
-  };
-  viewport.addEventListener("pointerup", endDrag);
-  viewport.addEventListener("pointercancel", endDrag);
-  viewport.addEventListener("lostpointercapture", endDrag);
-  // Double-click resets to the selected mode (fit or 1:1).
-  viewport.addEventListener("dblclick", resetView);
-
-  fitButton.addEventListener("click", () => setZoom("fit"));
-  actualButton.addEventListener("click", () => setZoom("actual"));
-  zoomLabel.addEventListener("click", resetView);
+  fitButton.addEventListener("click", () => setZoomMode("fit"));
+  actualButton.addEventListener("click", () => setZoomMode("actual"));
+  zoomLabel.addEventListener("click", () => zoom.reset());
   reloadButton.addEventListener("click", () => {
     currentUrl = null;
     refresh();
   });
-
-  // Panel size changes (layout, window, scale): refit in fit mode, else keep the image in view.
-  let lastWidth = 0;
-  let lastHeight = 0;
-  new ResizeObserver(() => {
-    if (!view.ready || (viewport.clientWidth === lastWidth && viewport.clientHeight === lastHeight)) return;
-    const wasFit = Math.abs(view.scale - fitScaleFor(lastWidth, lastHeight)) < 0.001;
-    lastWidth = viewport.clientWidth;
-    lastHeight = viewport.clientHeight;
-    if (wasFit && api.getPrefs().imageZoom === "fit") resetView();
-    else applyView();
-  }).observe(viewport);
-
-  function fitScaleFor(width, height) {
-    const size = natural();
-    if (!size.width || !width || !height) return -1;
-    return Math.min(1, width / size.width, height / size.height);
-  }
 
   return { element, refresh };
 }

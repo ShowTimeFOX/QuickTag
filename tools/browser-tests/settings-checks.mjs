@@ -1,5 +1,7 @@
 // Settings checks shared by chrome.mjs and firefox.mjs: site profile saving
-// (element picker, per-site profile that stays active), tag separator,
+// (element picker, per-site profile that stays active, the ".*" fallback and
+// other hosts left unchanged), page and section profiles next to the site
+// profile (Add profile for: scope, priority order), tag separator,
 // Reduce visual effects, and the File Hub permission page.
 import { sleep } from "./pages.mjs";
 import { ROOT, READY, waitFor } from "./checks.mjs";
@@ -21,7 +23,12 @@ const PROFILE = `(() => {
     imgSelector: root.querySelector("#lm-settings-img-selector").textContent,
     separator: root.querySelector("#lm-tag-separator").value,
     addLabel: root.querySelector("#lm-add-current-site").textContent.trim(),
-    field: document.getElementById("tags").value,
+    addDisabled: root.querySelector("#lm-add-current-site").disabled,
+    scope: root.querySelector("#lm-add-profile-scope").value,
+    scopes: [...root.querySelectorAll("#lm-add-profile-scope option")].map((option) => ({ value: option.value, text: option.textContent, disabled: option.disabled })),
+    matches: root.querySelector("#lm-settings-matches").textContent,
+    status: root.querySelector("#lm-config-status").textContent,
+    field: document.getElementById("tags")?.value ?? "",
     counter: root.querySelector("#lm-tag-count-badge").textContent,
   };
 })()`;
@@ -41,7 +48,7 @@ const EFFECTS = `(() => {
   };
 })()`;
 const CLICK_REDUCE = `(() => { ${ROOT}.querySelector("#lm-reduce-effects").click(); return true; })()`;
-const ALT_A = `(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", altKey: true, bubbles: true, cancelable: true, composed: true })); return true; })()`;
+const FOCUS_KEY = `(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, composed: true })); return true; })()`;
 const ESC_FOCUS = `(() => { ${ROOT}.querySelector("#lm-focus-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true, composed: true })); return true; })()`;
 
 export async function runSettingsChecks({ open, evaluate, check, origin }) {
@@ -61,7 +68,15 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
   check(
     "Profiles: a pick on the .* fallback saves into a new profile for this site (host with port), which stays active",
     start.profile === ".*" &&
-      start.addLabel === "＋ Add profile for this site" &&
+      start.addLabel === "＋ Add" &&
+      !start.addDisabled &&
+      start.scope === "site" &&
+      start.scopes.map((scope) => scope.text).join("|") === `Whole site: ${host}|Section: /plain/…|This page only: /plain` &&
+      start.matches === "None" &&
+      picked.scope === "section" &&
+      picked.scopes[0].disabled &&
+      /\(in use\)$/.test(picked.scopes[0].text) &&
+      picked.matches === ".*" &&
       picked.badge === host &&
       picked.tagSelector === "#tags" &&
       picked.imgSelector === start.imgSelector &&
@@ -98,6 +113,19 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
       otherProfile.tagSelector === "#tags",
     { chips, field: joined.field, parsedCount, other: otherProfile },
   );
+
+  // The pick and the separator changed only this host's profile: the same
+  // server under another host name still uses the untouched ".*" fallback.
+  const otherHost = await open(`${origin.replace("127.0.0.1", "localhost")}/plain`);
+  await waitFor(evaluate, otherHost, READY, Boolean, 10000);
+  await evaluate(otherHost, SHOW_SETTINGS);
+  const fallback = await evaluate(otherHost, PROFILE);
+  check(
+    "Profiles: picks and the separator on one site leave the .* fallback (used by another host) unchanged",
+    fallback.profile === ".*" && fallback.tagSelector === start.tagSelector && fallback.separator === "" && !fallback.addDisabled,
+    { start: { tagSelector: start.tagSelector }, fallback },
+  );
+
   await evaluate(page, SHOW_SETTINGS);
   await evaluate(page, setSeparator(""));
   const reset = await waitFor(evaluate, page, PROFILE, (state) => state.separator === "");
@@ -106,7 +134,7 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
   const effectsBefore = await evaluate(page, EFFECTS);
   await evaluate(page, CLICK_REDUCE);
   const effectsOn = await evaluate(page, EFFECTS);
-  await evaluate(page, ALT_A);
+  await evaluate(page, FOCUS_KEY);
   const effectsFocus = await waitFor(evaluate, page, EFFECTS, (state) => state.focusBlur !== null);
   await evaluate(page, ESC_FOCUS);
   const synced = await waitFor(evaluate, other, EFFECTS, (state) => state.hostClass);
@@ -128,7 +156,85 @@ export async function runSettingsChecks({ open, evaluate, check, origin }) {
     { effectsBefore, effectsOn, effectsFocus, synced: synced.hostClass, effectsOff },
   );
 
+  await runPageProfileChecks({ open, evaluate, check, origin, host });
   await runDockedProfileSummaryCheck({ evaluate, check }, page);
+}
+
+const chooseScope = (scope) => `(() => {
+  const root = ${ROOT};
+  const select = root.querySelector("#lm-add-profile-scope");
+  select.value = ${JSON.stringify(scope)};
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  const button = root.querySelector("#lm-add-current-site");
+  if (button.disabled) return false;
+  button.click();
+  return true;
+})()`;
+const pickTagField = (id) => `(() => {
+  ${ROOT}.querySelector('[data-pick-type="tagInputSelector"]').click();
+  setTimeout(() => document.getElementById(${JSON.stringify(id)}).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })), 150);
+  return true;
+})()`;
+
+/**
+ * Page and section profiles on a site that has a site profile: gallery pages
+ * (/gallery/<id>) have another layout than the rest of the site. A "Pages like
+ * this" profile covers every gallery page and gets its own tag field; the rest
+ * of the site keeps the site profile. Narrower profiles always come first:
+ * "This page only" wins over "Pages like this", and a broader Section profile
+ * added later is placed after them.
+ */
+async function runPageProfileChecks({ open, evaluate, check, origin, host }) {
+  const openSettings = async (path, predicate = () => true) => {
+    const page = await open(`${origin}${path}`);
+    await waitFor(evaluate, page, READY, Boolean, 10000);
+    await evaluate(page, SHOW_SETTINGS);
+    return { page, state: await waitFor(evaluate, page, PROFILE, predicate) };
+  };
+  const similarKey = `${host}/gallery/:id`;
+
+  const { page: gallery, state: before } = await openSettings("/gallery/101", (state) => state.profile === host);
+  await evaluate(gallery, chooseScope("similar"));
+  const added = await waitFor(evaluate, gallery, PROFILE, (state) => state.profile === similarKey && /saved and used here/.test(state.status));
+  await evaluate(gallery, pickTagField("gallery-tags"));
+  const picked = await waitFor(evaluate, gallery, PROFILE, (state) => state.tagSelector === "#gallery-tags");
+  const { state: otherGallery } = await openSettings("/gallery/202", (state) => state.profile === similarKey);
+  const { state: rest } = await openSettings("/plain", (state) => state.profile === host);
+  check(
+    "Profiles: on a page with another layout, Add profile for › Pages like this creates a profile for every similar page (/gallery/:id) that wins over the site profile; its picks apply to those pages only",
+    before.scopes.map((scope) => scope.text).join("|") === `Whole site: ${host} (in use)|Section: /gallery/…|Pages like this: /gallery/:id|This page only: /gallery/101` &&
+      before.scope === "section" &&
+      added.profile === similarKey &&
+      added.matches === `${host} › .*` &&
+      new RegExp(added.pattern, "i").test(`${origin}/gallery/999?page=2`) &&
+      !new RegExp(added.pattern, "i").test(`${origin}/gallery`) &&
+      picked.profile === similarKey &&
+      otherGallery.tagSelector === "#gallery-tags" &&
+      rest.profile === host &&
+      rest.tagSelector === "#tags",
+    { before: { scopes: before.scopes, scope: before.scope }, added: { profile: added.profile, pattern: added.pattern, matches: added.matches, status: added.status }, picked: picked.tagSelector, otherGallery: { profile: otherGallery.profile, tagSelector: otherGallery.tagSelector }, rest: { profile: rest.profile, tagSelector: rest.tagSelector } },
+  );
+
+  // This page only beats Pages like this; a Section profile added afterwards goes after both.
+  const { page: page202 } = await openSettings("/gallery/202", (state) => state.profile === similarKey);
+  await evaluate(page202, chooseScope("page"));
+  const exact = await waitFor(evaluate, page202, PROFILE, (state) => state.profile === `${host}/gallery/202`);
+  await evaluate(page202, chooseScope("section"));
+  const section = await waitFor(evaluate, page202, PROFILE, (state) => /still comes first/.test(state.status));
+  const { state: reloaded } = await openSettings("/gallery/202", (state) => state.profile === `${host}/gallery/202`);
+  const { state: page303 } = await openSettings("/gallery/303", (state) => state.profile === similarKey);
+  check(
+    "Profiles: This page only wins over Pages like this; a broader Section profile added later is placed after them (the page keeps its profile, the order lists narrower profiles first)",
+    exact.profile === `${host}/gallery/202` &&
+      exact.matches === `${similarKey} › ${host} › .*` &&
+      exact.tagSelector === "#gallery-tags" &&
+      section.profile === `${host}/gallery/202` &&
+      reloaded.matches === `${similarKey} › ${host}/gallery/* › ${host} › .*` &&
+      reloaded.scopes.every((scope) => scope.disabled) &&
+      reloaded.addDisabled &&
+      page303.profile === similarKey,
+    { exact: { profile: exact.profile, matches: exact.matches }, section: { profile: section.profile, status: section.status }, reloaded: { profile: reloaded.profile, matches: reloaded.matches, addDisabled: reloaded.addDisabled }, page303: page303.profile },
+  );
 }
 
 /**

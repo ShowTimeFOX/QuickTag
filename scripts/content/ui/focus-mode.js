@@ -2,7 +2,7 @@
 //
 // - Panels (top bar, image, tags, palette) are placed on a CSS grid described
 //   by the layout JSON (shared/focus-layout.js, `lazymod_focus_layout`).
-// - Shortcuts (default Alt+A toggle, Esc close) and their capture priority
+// - Shortcuts (default Ctrl+Shift+F toggle, Esc close) and their capture priority
 //   come from `lazymod_focus_settings`; view preferences from
 //   `lazymod_focus_prefs`.
 // - The close shortcut first dismisses the topmost open menu or dialog
@@ -231,7 +231,7 @@ function syncTheme() {
 function isolateKeyboard(event) {
   // Keys typed inside Focus Mode never reach page shortcuts (bubble phase).
   // Only keydown runs shortcuts: opening Focus Mode moves focus into the
-  // overlay, so the keyup of the same Alt+A press (or Esc) lands here and
+  // overlay, so the keyup of the same toggle press (or Esc) lands here and
   // must not toggle again.
   if (event.type === "keydown") handleShortcutKey(event, true);
   event.stopPropagation();
@@ -250,6 +250,8 @@ function buildOverlay() {
     root: focus.root,
     close: closeFocusMode,
     pushDismissable,
+    /** The close shortcut can be a bare key; palette type-to-search leaves it alone. */
+    isCloseShortcut: (event) => matchesShortcut(event, focus.settings.closeShortcut),
     setStatus,
     getPrefs: () => ({ ...focus.prefs }),
     setPref,
@@ -272,6 +274,8 @@ function buildOverlay() {
   focus.toast = el("div", { className: "lm-focus-toast", hidden: true, attrs: { role: "status", "aria-live": "polite" } });
   focus.root.append(focus.dialog.element, focus.toast);
 
+  // After the panels: the palette's type-to-search keydown listener on the
+  // root runs first and stops the keys it uses (focus-palette.js).
   ["keydown", "keyup", "keypress"].forEach((type) => focus.root.addEventListener(type, isolateKeyboard));
 }
 
@@ -334,7 +338,7 @@ export function toggleFocusMode() {
  * Inside the overlay, keys are handled by the overlay itself either way.
  */
 function handleShortcutKey(event, fromOverlay = false) {
-  if (event.type !== "keydown" || handledEvents.has(event) || event.isComposing || !state.extensionEnabled || state.recordingShortcut || state.elementPickerActive) return;
+  if (event.type !== "keydown" || handledEvents.has(event) || event.isComposing || !state.extensionEnabled || state.recordingShortcut || state.elementPickerActive || state.chipMenuOpen) return;
   if (!fromOverlay && !focus.settings.strictCapture && event.defaultPrevented) return;
   const isToggle = matchesShortcut(event, focus.settings.toggleShortcut);
   const isClose = !isToggle && state.focusModeActive && matchesShortcut(event, focus.settings.closeShortcut);

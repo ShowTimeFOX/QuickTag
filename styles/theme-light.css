@@ -35,7 +35,7 @@
   box-shadow: 0 4px 14px rgba(37, 58, 84, 0.06);
 }
 
-#lazymod-window.theme-light :is(.lazymod-app-title, .lazymod-title, .lazymod-settings-row > span, .lazymod-settings-field strong, .lazymod-settings-control strong) {
+#lazymod-window.theme-light :is(.lazymod-app-title, .lazymod-title, .lazymod-settings-row > span, .lazymod-settings-field strong, .lazymod-settings-control strong, .lazymod-threshold-label strong) {
   color: var(--lm-text);
 }
 

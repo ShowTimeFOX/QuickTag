@@ -1,7 +1,7 @@
 // Content-script entry module, loaded by scripts/content.js.
 //
 // Startup order matters:
-//   1. Load saved state (visibility, profiles, theme, palettes).
+//   1. Load saved state (default shortcut upgrade, visibility, profiles, theme, palettes).
 //   2. Create the hidden host and mount styles + template into the Shadow DOM.
 //   3. Restore this page's window layout.
 //   4. Wire every feature module.
@@ -25,6 +25,8 @@ import { initPalettePanel, renderPalettePanel } from "./ui/palette-panel.js";
 import { initPackBrowser } from "./ui/pack-browser.js";
 import { initPackGhostScroll } from "./ui/pack-ghost-scroll.js";
 import { initAiSettings } from "./ui/ai-settings.js";
+import { initVideoSettings } from "./ui/video-settings.js";
+import { initVideoAnalysis } from "./video-analysis.js";
 import { initQuickActions } from "./ui/quick-actions.js";
 import { initSettingsPanel, renderActiveSiteBadge } from "./ui/settings-panel.js";
 import { initAssetsPanel } from "./ui/assets-panel.js";
@@ -33,6 +35,9 @@ import { initWindowControls } from "./ui/window-controls.js";
 import { initGhostMode } from "./ui/ghost-mode.js";
 import { initFocusMode } from "./ui/focus-mode.js";
 import { initVisualEffects } from "./ui/visual-effects.js";
+import { initTagActions } from "./tag-actions.js";
+import { initToast } from "./ui/toast.js";
+import { upgradeShortcutDefaults } from "./shortcut-defaults.js";
 
 const PAGE_WATCH_INTERVAL_MS = 1500;
 
@@ -46,7 +51,8 @@ function watchPageChanges() {
 }
 
 async function main() {
-  // 1. Saved state
+  // 1. Saved state (old default shortcuts are moved to the new ones first)
+  await upgradeShortcutDefaults();
   await initGlobalVisibility();
   captureBodyMargins();
   await loadSiteProfileState();
@@ -77,6 +83,8 @@ async function main() {
   initPackBrowser();
   await initPackGhostScroll();
   await initAiSettings();
+  initVideoAnalysis();
+  await initVideoSettings();
   initQuickActions();
   initSettingsPanel();
   initAssetsPanel();
@@ -84,6 +92,8 @@ async function main() {
   initThemeControls();
   await initVisualEffects();
   initElementPicker();
+  initToast();
+  initTagActions();
   initWindowControls();
   await initGhostMode();
   await initFocusMode();

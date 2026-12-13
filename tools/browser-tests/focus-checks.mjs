@@ -11,7 +11,10 @@ const keyEvent = (type, target, init) =>
   `(() => { ${target}.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, Object.assign({ bubbles: true, cancelable: true, composed: true }, ${JSON.stringify(init)}))); return true; })()`;
 // Where a real key event goes: the focused element, inside the shadow root too.
 const FOCUSED = `(${ROOT}.activeElement || document.activeElement || document.body)`;
-const ALT_A = { key: "a", code: "KeyA", altKey: true };
+// The default Focus Mode toggle (Ctrl+Shift+F) and the old defaults, which must do nothing now.
+const FOCUS_KEY = { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true };
+const OLD_FOCUS_KEY = { key: "a", code: "KeyA", altKey: true };
+const OLD_GHOST_KEY = { key: "G", code: "KeyG", ctrlKey: true, shiftKey: true };
 const ESC = { key: "Escape", code: "Escape" };
 
 const IMAGE_FIT_STATE = `(() => {
@@ -113,7 +116,7 @@ const DIALOG_STATUS = `(() => { const status = ${FOCUS}.querySelector(".lm-focus
 const PRIORITY_STATE = `({ open: !${FOCUS}.hidden, pageHandler: window.__qtBodyHandler })`;
 const INSTALL_PAGE_HANDLER = `(() => {
   window.__qtBodyHandler = 0;
-  document.body.addEventListener("keydown", (event) => { if (event.altKey && event.key === "a") { window.__qtBodyHandler += 1; event.preventDefault(); } });
+  document.body.addEventListener("keydown", (event) => { if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "f") { window.__qtBodyHandler += 1; event.preventDefault(); } });
   return true;
 })()`;
 const toggleStrictCapture = `(() => {
@@ -165,14 +168,28 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   const page = await open(`${origin}/plain`);
   await waitFor(evaluate, page, READY, Boolean, 10000);
 
-  // Ghost mode shares the shortcut modules: Ctrl+Shift+G still toggles it.
+  // Ghost mode shares the shortcut modules: the default Ctrl+Shift+L toggles it.
   const GHOST = `${ROOT}.querySelector("#lazymod-window").classList.contains("ghost-mode")`;
-  const ghostShortcut = { key: "G", code: "KeyG", ctrlKey: true, shiftKey: true };
+  const ghostShortcut = { key: "L", code: "KeyL", ctrlKey: true, shiftKey: true };
   await evaluate(page, press("document.body", ghostShortcut));
   const ghostOn = await evaluate(page, GHOST);
   await evaluate(page, press("document.body", ghostShortcut));
   const ghostOff = await evaluate(page, GHOST);
-  check("Ghost mode: Ctrl+Shift+G toggles on and off (shared shortcut module)", ghostOn === true && ghostOff === false, { ghostOn, ghostOff });
+  check("Ghost mode: the default Ctrl+Shift+L toggles on and off (shared shortcut module)", ghostOn === true && ghostOff === false, { ghostOn, ghostOff });
+
+  // The old defaults are free again for the browser and the system: Ctrl+Shift+G
+  // (Find previous) and Alt+A (access keys, macOS Option+A) do nothing, and
+  // QuickTag does not cancel them.
+  const unhandled = (init) => `(() => { const event = new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true, composed: true }, ${JSON.stringify(init)})); document.body.dispatchEvent(event); return event.defaultPrevented; })()`;
+  const oldGhost = await evaluate(page, unhandled(OLD_GHOST_KEY));
+  const oldFocus = await evaluate(page, unhandled(OLD_FOCUS_KEY));
+  await sleep(200);
+  const afterOld = { ghost: await evaluate(page, GHOST), focus: await evaluate(page, FOCUS_STATE) };
+  check(
+    "Shortcuts: the old defaults Ctrl+Shift+G and Alt+A no longer toggle ghost mode or Focus Mode and are left to the browser",
+    oldGhost === false && oldFocus === false && afterOld.ghost === false && !afterOld.focus.open,
+    { oldGhost, oldFocus, ghost: afterOld.ghost, focusOpen: afterOld.focus.open },
+  );
 
   // Header button next to ghost mode, and the brand mark in Focus Mode.
   const header = await evaluate(
@@ -192,11 +209,11 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
     { header, open: byButton.open, brand },
   );
 
-  // Open with the default Alt+A (the tagger window may be hidden at the edge).
-  await evaluate(page, press("document.body", ALT_A));
+  // Open with the default Ctrl+Shift+F (the tagger window may be hidden at the edge).
+  await evaluate(page, press("document.body", FOCUS_KEY));
   const opened = await waitFor(evaluate, page, FOCUS_STATE, (state) => state.open && /\d+ × \d+ px/.test(state.imageMeta || ""));
   check(
-    "Focus Mode: Alt+A opens the overlay with the default layout (top bar, image, tags, palette)",
+    "Focus Mode: Ctrl+Shift+F opens the overlay with the default layout (top bar, image, tags, palette)",
     opened.open && opened.position === "fixed" && /topbar/.test(opened.areas) && ["topbar", "image", "tags", "palette"].every((panel) => opened.visiblePanels.includes(panel)),
     opened,
   );
@@ -208,17 +225,18 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   check("Focus Mode: image preview loads the page image with its dimensions", /\/img\.png$/.test(opened.imageSrc) && /1 × 1 px/.test(opened.imageMeta), opened);
 
   // A real press: after keydown opens the overlay, focus is inside it, so the
-  // keyup (Alt still held) and auto-repeat keydowns go to the overlay. None of
+  // keyup (modifiers still held) and auto-repeat keydowns go to the overlay. None of
   // them may toggle Focus Mode again.
   const focusInside = await evaluate(page, `${FOCUS}.contains(${ROOT}.activeElement)`);
-  await evaluate(page, keyEvent("keyup", FOCUSED, ALT_A));
-  await evaluate(page, keyEvent("keydown", FOCUSED, { ...ALT_A, repeat: true }));
-  await evaluate(page, keyEvent("keydown", FOCUSED, { ...ALT_A, repeat: true }));
-  await evaluate(page, keyEvent("keyup", FOCUSED, ALT_A));
-  await evaluate(page, keyEvent("keyup", FOCUSED, { key: "Alt", code: "AltLeft" }));
+  await evaluate(page, keyEvent("keyup", FOCUSED, FOCUS_KEY));
+  await evaluate(page, keyEvent("keydown", FOCUSED, { ...FOCUS_KEY, repeat: true }));
+  await evaluate(page, keyEvent("keydown", FOCUSED, { ...FOCUS_KEY, repeat: true }));
+  await evaluate(page, keyEvent("keyup", FOCUSED, FOCUS_KEY));
+  await evaluate(page, keyEvent("keyup", FOCUSED, { key: "Shift", code: "ShiftLeft", ctrlKey: true }));
+  await evaluate(page, keyEvent("keyup", FOCUSED, { key: "Control", code: "ControlLeft" }));
   await sleep(300);
   const stillOpen = await evaluate(page, FOCUS_STATE);
-  check("Focus Mode: one Alt+A press stays open (keyup and key repeat inside the overlay do not toggle)", focusInside && stillOpen.open, { focusInside, open: stillOpen.open });
+  check("Focus Mode: one Ctrl+Shift+F press stays open (keyup and key repeat inside the overlay do not toggle)", focusInside && stillOpen.open, { focusInside, open: stillOpen.open });
 
   // Fit / 1:1 with images much larger than the tile.
   await evaluate(page, clickImageZoom("Fit"));
@@ -268,6 +286,28 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   await evaluate(page, showPageImage("/wide.svg"));
   const wideFit = await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /3000 × 300 px/.test(state.meta));
   check("Focus image: Fit scales a wide image to fit inside its tile", fitsInside(wideFit), wideFit);
+  // A small image: Fit scales it up to fill the tile, 1:1 shows it at 48 px, Fit again fills it.
+  await evaluate(page, showPageImage("/small.svg"));
+  const smallFit = await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /48 × 32 px/.test(state.meta) && state.image.width > 48);
+  const smallFitLabel = (await evaluate(page, ZOOM)).label;
+  await evaluate(page, clickImageZoom("1:1"));
+  const smallActual = await evaluate(page, IMAGE_FIT_STATE);
+  const smallActualLabel = (await evaluate(page, ZOOM)).label;
+  await evaluate(page, clickImageZoom("Fit"));
+  const smallRefit = await evaluate(page, IMAGE_FIT_STATE);
+  const fillsTile = (state) => Math.abs(state.image.width - state.viewport.width) < 2 || Math.abs(state.image.height - state.viewport.height) < 2;
+  check(
+    "Focus image: Fit scales a small image up to fill its tile (above 100%); 1:1 shows it at its natural size; Fit fills it again",
+    fitsInside(smallFit) &&
+      fillsTile(smallFit) &&
+      parseInt(smallFitLabel, 10) > 100 &&
+      smallActual.zoom === "actual" &&
+      Math.abs(smallActual.image.width - 48) < 1 &&
+      smallActualLabel === "100%" &&
+      fitsInside(smallRefit) &&
+      Math.abs(smallRefit.image.width - smallFit.image.width) < 1,
+    { fit: [smallFitLabel, smallFit.image.width, smallFit.viewport.width], actual: [smallActualLabel, smallActual.image.width], refit: smallRefit.image.width },
+  );
   await evaluate(page, showPageImage("/img.png"));
   await waitFor(evaluate, page, IMAGE_FIT_STATE, (state) => /1 × 1 px/.test(state.meta));
 
@@ -512,12 +552,12 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   await evaluate(page, SHOW_SETTINGS);
   await evaluate(page, setCheckbox("#lm-focus-scale-window", false));
   await evaluate(page, setRange("#lm-focus-scale", 1.25));
-  await evaluate(page, press("document.body", ALT_A));
+  await evaluate(page, press("document.body", FOCUS_KEY));
   const fixed = await waitFor(evaluate, page, SCALE_STATE, (state) => state.zoom === "1.25");
   await evaluate(page, press(FOCUS, ESC));
   await evaluate(page, setCheckbox("#lm-focus-scale-window", true));
   await evaluate(page, setRange("#lm-scale-slider", 1.2));
-  await evaluate(page, press("document.body", ALT_A));
+  await evaluate(page, press("document.body", FOCUS_KEY));
   const followed = await waitFor(evaluate, page, SCALE_STATE, (state) => state.zoom === "1.2");
   await evaluate(page, setRange("#lm-scale-slider", 1));
   const reset = await waitFor(evaluate, page, SCALE_STATE, (state) => state.zoom === "");
@@ -540,15 +580,15 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
 
   // Shortcut capture priority.
   await evaluate(page, INSTALL_PAGE_HANDLER);
-  await evaluate(page, press("document.body", ALT_A));
+  await evaluate(page, press("document.body", FOCUS_KEY));
   await sleep(300);
   const cooperative = await evaluate(page, PRIORITY_STATE);
-  check("Shortcut priority (default): a page handler that uses Alt+A goes first", !cooperative.open && cooperative.pageHandler === 1, cooperative);
+  check("Shortcut priority (default): a page handler that uses Ctrl+Shift+F goes first", !cooperative.open && cooperative.pageHandler === 1, cooperative);
   const strictOn = await evaluate(page, toggleStrictCapture);
   await sleep(500);
-  await evaluate(page, press("document.body", ALT_A));
+  await evaluate(page, press("document.body", FOCUS_KEY));
   const strict = await waitFor(evaluate, page, PRIORITY_STATE, (state) => state.open);
-  check("Shortcut priority (strict): QuickTag handles Alt+A before the page", strictOn && strict.open && strict.pageHandler === 1, strict);
+  check("Shortcut priority (strict): QuickTag handles Ctrl+Shift+F before the page", strictOn && strict.open && strict.pageHandler === 1, strict);
   await evaluate(page, clickIn(".lm-focus-exit"));
   await evaluate(page, toggleStrictCapture);
   await sleep(300);
@@ -556,7 +596,7 @@ export async function runFocusModeChecks({ open, evaluate, check, origin }) {
   // Strict-CSP page: overlay styles apply.
   const csp = await open(`${origin}/csp`);
   await waitFor(evaluate, csp, READY, Boolean, 10000);
-  await evaluate(csp, press("document.body", ALT_A));
+  await evaluate(csp, press("document.body", FOCUS_KEY));
   const cspFocus = await waitFor(evaluate, csp, FOCUS_STATE, (state) => state.open);
   check("Focus Mode on a strict-CSP page: overlay opens and its styles apply", cspFocus.open && cspFocus.position === "fixed" && /topbar/.test(cspFocus.areas), cspFocus);
   await evaluate(csp, press(FOCUS, ESC));

@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "QuickTag LazyMod",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "An image-tagging tool with customizable palettes and a floating interface.",
   "browser_specific_settings": {
     "gecko": {
       "id": "quicktag@lazymod.app",
       "strict_min_version": "142.0",
+      "update_url": "https://gist.githubusercontent.com/ShowTimeFOX/30eeb54c1474ffedee3eae97d10eb715/raw/firefox-updates.json",
       "data_collection_permissions": {
         "required": ["none"]
       }
@@ -20,8 +21,11 @@
     "default_popup": "pages/extension-popup.html",
     "default_icon": "assets/icon.png"
   },
-  "permissions": ["storage", "activeTab", "alarms"],
-  "host_permissions": ["<all_urls>", "https://api.github.com/*", "http://127.0.0.1/*", "http://127.0.0.1:7860/*", "http://127.0.0.1:8188/*"],
+  "permissions": ["storage", "alarms", "contextMenus"],
+  "host_permissions": ["<all_urls>", "http://127.0.0.1:8188/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
   "background": {
     "service_worker": "scripts/background.js",
     "scripts": ["scripts/background.js"],
