@@ -250,6 +250,8 @@ function buildOverlay() {
     root: focus.root,
     close: closeFocusMode,
     pushDismissable,
+    /** The close shortcut can be a bare key; palette type-to-search leaves it alone. */
+    isCloseShortcut: (event) => matchesShortcut(event, focus.settings.closeShortcut),
     setStatus,
     getPrefs: () => ({ ...focus.prefs }),
     setPref,
@@ -272,6 +274,8 @@ function buildOverlay() {
   focus.toast = el("div", { className: "lm-focus-toast", hidden: true, attrs: { role: "status", "aria-live": "polite" } });
   focus.root.append(focus.dialog.element, focus.toast);
 
+  // After the panels: the palette's type-to-search keydown listener on the
+  // root runs first and stops the keys it uses (focus-palette.js).
   ["keydown", "keyup", "keypress"].forEach((type) => focus.root.addEventListener(type, isolateKeyboard));
 }
 

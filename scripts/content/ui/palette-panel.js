@@ -1,5 +1,6 @@
 // Palette view: group/category tabs (or Flat view with category labels), tag
-// chips, fuzzy search, type-to-search when focus is outside an editable field,
+// chips, fuzzy search and type-to-search (./palette-search.js, shared with the
+// Focus Mode palette) when focus is outside an editable field,
 // and the AI group: the AI button analyzes the page image or video (a video
 // run can be stopped with the same button), and its suggested tags appear as
 // an extra group at the start of the group tabs (never saved into the pack).
@@ -20,7 +21,6 @@ import {
   getActivePack,
   getVisiblePaletteTags,
   importPackFile,
-  searchActivePack,
   selectCategory,
   selectGroup,
 } from "../palettes.js";
@@ -30,8 +30,8 @@ import { el } from "./dom.js";
 import { isMainTabActive, showMainTab } from "./tabs.js";
 import { setTaggerCollapsed } from "./window-controls.js";
 import { attachScrollArrows, enableWheelScrolling } from "./scroll-arrows.js";
+import { createPaletteSearch } from "./palette-search.js";
 
-const TYPE_TO_SEARCH_RESET_MS = 1000;
 const NO_PACKS_MESSAGE = "No tag packs. Import a JSON pack to get started.";
 
 export const AI_GROUP_LABEL = "AI";
@@ -41,11 +41,11 @@ const view = {
   flatView: false,
   /** The AI group is shown (view state only; selecting a pack group clears it). */
   aiActive: false,
-  searchQuery: "",
-  highlightedResult: 0,
-  typeBuffer: "",
-  typeResetTimer: null,
 };
+
+/** The search session (created by initPalettePanel). */
+let search = null;
+const isSearching = () => Boolean(search?.isSearching());
 
 function createTabButton(className, label, isActive, onClick) {
   const tab = document.createElement("button");
@@ -115,7 +115,7 @@ function getVisibleTags() {
 function updatePaletteToggleButton() {
   const button = $("#lm-add-all-palette");
   if (!button) return;
-  if (view.searchQuery) {
+  if (isSearching()) {
     button.hidden = true;
     return;
   }
@@ -137,7 +137,7 @@ function renderUserChips() {
   if (!container) return;
   container.replaceChildren();
   const mainTags = getMainTags();
-  const searchResults = view.searchQuery ? searchActivePack(view.searchQuery) : null;
+  const searchResults = isSearching() ? search.getResults() : null;
   const activePack = getActivePack();
 
   if (!searchResults && view.aiActive) {
@@ -170,7 +170,7 @@ function renderUserChips() {
     container.appendChild(
       createTagChip(tag, {
         isActive: mainTags.includes(tag),
-        isHighlighted: Boolean(searchResults) && index === view.highlightedResult,
+        isHighlighted: Boolean(searchResults) && index === search.getHighlightedIndex(),
         title: result ? `${result.groupName} / ${result.categoryName}` : "",
       }),
     );
@@ -266,42 +266,6 @@ function renderPaletteView() {
 
 // --- Search ---
 
-function setPaletteSearchQuery(query) {
-  view.searchQuery = query;
-  $("#lm-palette-search").value = query;
-  view.highlightedResult = 0;
-  renderUserChips();
-}
-
-function resetTypeBuffer() {
-  view.typeBuffer = "";
-  clearTimeout(view.typeResetTimer);
-}
-
-function addHighlightedResult() {
-  const result = searchActivePack(view.searchQuery)[view.highlightedResult];
-  if (result) addTagToMain(result.tag);
-}
-
-/** Moves the search highlight; returns false when there are no results. */
-function moveHighlight(direction) {
-  const results = searchActivePack(view.searchQuery);
-  if (results.length === 0) return false;
-  view.highlightedResult = (view.highlightedResult + direction + results.length) % results.length;
-  renderUserChips();
-  return true;
-}
-
-function handleSearchInputKeydown(event) {
-  if (!["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) return;
-  event.preventDefault();
-  event.stopPropagation();
-
-  if (event.key === "Escape") setPaletteSearchQuery("");
-  else if (event.key === "Enter") addHighlightedResult();
-  else moveHighlight(event.key === "ArrowDown" ? 1 : -1);
-}
-
 function shouldIgnoreTypeToSearch(event) {
   return (
     event.isComposing ||
@@ -319,50 +283,15 @@ function shouldIgnoreTypeToSearch(event) {
   );
 }
 
+function consumeKey(event) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /** Typing anywhere on the page (outside inputs) starts a palette search. */
 function handleTypeToSearch(event) {
   if (shouldIgnoreTypeToSearch(event)) return;
-
-  const consume = () => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  if (event.key === "Escape" && view.searchQuery) {
-    consume();
-    resetTypeBuffer();
-    setPaletteSearchQuery("");
-    return;
-  }
-  if (event.key === "Backspace" && view.searchQuery) {
-    consume();
-    view.typeBuffer = view.typeBuffer.slice(0, -1);
-    setPaletteSearchQuery(view.searchQuery.slice(0, -1));
-    clearTimeout(view.typeResetTimer);
-    return;
-  }
-  if (event.key === "Enter" && view.searchQuery) {
-    consume();
-    addHighlightedResult();
-    return;
-  }
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-    if (searchActivePack(view.searchQuery).length === 0) return;
-    consume();
-    moveHighlight(event.key === "ArrowDown" ? 1 : -1);
-    return;
-  }
-  if (event.key.length !== 1) return;
-
-  consume();
-  if (!isMainTabActive()) showMainTab();
-  setTaggerCollapsed(false);
-  view.typeBuffer = `${view.typeBuffer}${event.key}`;
-  setPaletteSearchQuery(view.typeBuffer);
-  clearTimeout(view.typeResetTimer);
-  view.typeResetTimer = setTimeout(() => {
-    view.typeBuffer = "";
-  }, TYPE_TO_SEARCH_RESET_MS);
+  if (search.handleTypeKey(event)) consumeKey(event);
 }
 
 // --- Pack controls ---
@@ -394,11 +323,19 @@ function handleToggleVisibleTags() {
 
 export function initPalettePanel() {
   const searchInput = $("#lm-palette-search");
-  searchInput.addEventListener("input", () => {
-    resetTypeBuffer();
-    setPaletteSearchQuery(searchInput.value);
+  search = createPaletteSearch({
+    input: searchInput,
+    render: renderUserChips,
+    addTag: addTagToMain,
+    onTypeStart: () => {
+      if (!isMainTabActive()) showMainTab();
+      setTaggerCollapsed(false);
+    },
   });
-  searchInput.addEventListener("keydown", handleSearchInputKeydown);
+  // The tagger window keeps Escape in its search field even when it is empty.
+  searchInput.addEventListener("keydown", (event) => {
+    if (search.handleInputKey(event) || event.key === "Escape") consumeKey(event);
+  });
   document.addEventListener("keydown", handleTypeToSearch, true);
 
   $("#lm-flat-view").onchange = (event) => {
@@ -428,9 +365,7 @@ export function initPalettePanel() {
     }
     view.aiActive = true;
     // Show the AI group, not search results.
-    resetTypeBuffer();
-    view.searchQuery = "";
-    $("#lm-palette-search").value = "";
+    search.clear({ silent: true });
     toggleMediaAnalysis();
     renderPaletteView();
   };
