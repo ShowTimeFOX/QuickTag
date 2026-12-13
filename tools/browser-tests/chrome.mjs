@@ -20,6 +20,7 @@ import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
 import { runShortcutChecks } from "./shortcut-checks.mjs";
 import { runManifestChecks } from "./manifest-checks.mjs";
 import { runFocusStabilityChecks } from "./focus-stability-checks.mjs";
+import { runSearchChecks } from "./search-checks.mjs";
 
 const chromeExe = browserPath("chrome");
 const profileDir = makeTempDir("chrome-profile");
@@ -257,6 +258,7 @@ try {
   await runLayoutFixChecks(adapters);
   await runFocusModeChecks(adapters);
   await runFocusStabilityChecks(adapters);
+  await runSearchChecks(adapters);
   await runAssetsChecks(adapters);
   await runPackBrowserChecks(adapters);
   await runSettingsChecks(adapters);
@@ -310,6 +312,8 @@ try {
     openDocs: (hash = "") => openTab(`chrome-extension://${extensionId}/pages/docs.html${hash}`, "docs"),
     evaluate: (handle, expression) => evaluate(handle.sessionId, expression),
     check,
+    setViewport: adapters.setViewport,
+    setReducedMotion: (handle, on) => send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: on ? "reduce" : "" }] }, handle.sessionId),
   });
 
   const editorUrl = (query) => `chrome-extension://${extensionId}/pages/palette-editor.html?${query}`;

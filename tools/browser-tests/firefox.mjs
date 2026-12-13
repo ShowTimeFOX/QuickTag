@@ -22,6 +22,7 @@ import { runAiThresholdChecks } from "./ai-threshold-checks.mjs";
 import { runShortcutChecks } from "./shortcut-checks.mjs";
 import { runManifestChecks } from "./manifest-checks.mjs";
 import { runFocusStabilityChecks } from "./focus-stability-checks.mjs";
+import { runSearchChecks } from "./search-checks.mjs";
 
 const firefoxExe = browserPath("firefox");
 const profileDir = makeTempDir("firefox-profile");
@@ -222,6 +223,7 @@ try {
   await runLayoutFixChecks(adapters);
   await runFocusModeChecks(adapters);
   await runFocusStabilityChecks(adapters);
+  await runSearchChecks(adapters);
   await runAssetsChecks(adapters);
   await runPackBrowserChecks(adapters);
   await runSettingsChecks(adapters);
@@ -276,7 +278,7 @@ try {
     origin,
     realGesture: false,
   });
-  await runAboutChecks({ openAbout: () => openExtensionPage("pages/about.html"), openDocs: (hash = "") => openExtensionPage(`pages/docs.html${hash}`), evaluate, check });
+  await runAboutChecks({ openAbout: () => openExtensionPage("pages/about.html"), openDocs: (hash = "") => openExtensionPage(`pages/docs.html${hash}`), evaluate, check, setViewport });
 
   const editorUrl = (query) => `${base}/pages/palette-editor.html?${query}`;
   const palette = await openExtensionPage(`pages/palette-editor.html?packId=default-character`);
