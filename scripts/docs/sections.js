@@ -22,6 +22,11 @@
 //   { tip: "Text" } / { warning: "Text" }  highlighted note
 //   { faq: [{ q: "Question", a: [blocks] }] }  expandable questions
 //   { releases: true }                      the RELEASES list (What's New)
+//   { demo: "name", caption: "Text", blocks: [blocks] }
+//                                           blocks with a short looping clip
+//                                           beside them (below them for wide
+//                                           clips); "name" must be listed in
+//                                           DOC_DEMOS (scripts/docs/render.js)
 //
 // Inline text supports **bold**, `code` (also for keys and buttons' input),
 // and [label](target). A target is another section ("#troubleshooting"), a
@@ -37,6 +42,13 @@ export const RELEASES = [
       "**AI suggestions for videos**: QuickTag picks frames from the video by itself (one every 10 seconds unless you change it) and combines what it finds. In Focus Mode you can step through the video, add frames, and remove the ones you don't want.",
       "**Site profiles** for part of a site: give a section, pages like this one, or a single page its own profile when its layout differs. The more specific profile always wins, and picks never change other sites.",
       "**New shortcuts** that don't clash with your browser: `Ctrl+Shift+F` opens Focus Mode and `Ctrl+Shift+L` switches Ghost Mode. If you kept the old ones, they change by themselves; shortcuts you picked yourself stay.",
+      "**Right-click to collect tags**: select tags on any page and right-click them to add them to your palette or to the AI blacklist. Right-click a tag in the palette for the same choices.",
+      "**AI confidence per kind of tag**: separate thresholds for **General** and **Character** tags, with a **Default** for the rest.",
+      "**Search in Focus Mode** works exactly like in the tagger: start typing anywhere, pick a result with the arrow keys, and press `Enter`.",
+      "**Editor**: **Revert** throws away unsaved changes, and **Save as new palette** keeps your edits as a new pack. The editor now opens right next to the tab you're on.",
+      "**Settings** are sorted into clear sections: Current page profile, AI suggestions, Appearance, Window & controls, Focus Mode, and Configuration.",
+      "**Firefox**: a signed version installed from a GitHub release now updates itself. QuickTag also asks for fewer permissions.",
+      "Short **demo clips** in these Docs show the main features in action.",
     ],
   },
   {
@@ -91,15 +103,44 @@ export const DOCS_SECTIONS = [
       { tip: "If clicking a tag does nothing, QuickTag hasn't found this site's tag field yet. See [Site Profiles & Auto-Detect](#site-profiles) to point it at the right field." },
       { heading: "Find tags by typing" },
       {
-        p: "Start typing anywhere on the page (outside a text field) to search your tags, or use the search box. Typos are fine. Use the arrow keys to pick a result, `Enter` to add it, and `Esc` to clear the search.",
+        demo: "palette-search",
+        caption: "Type `sun`, pick a result with the arrow keys, add it with `Enter`. A typo like `rainbw` still finds rainbow.",
+        blocks: [
+          {
+            p: "Start typing anywhere on the page (outside a text field) to search your tags, or use the search box. Typos are fine. The best match is highlighted: use the arrow keys to pick another result, `Enter` to add it, and `Esc` to clear the search.",
+          },
+          { p: "Search looks through every group and category of the selected pack. Hover a result to see where it lives. Search works the same way in [Focus Mode](#window)." },
+        ],
       },
       { heading: "The tabs" },
       {
         list: [
           "**Tagging**: your tag packs and the palette.",
-          "**Settings**: the site profile, AI suggestions, window look and size, Focus Mode, and backups.",
+          "**Settings**: how QuickTag works on this site and everywhere (see below).",
           "**Assets**: community tag packs from File Hub.",
           "**About**: a short overview, with a link to these Docs.",
+        ],
+      },
+      { heading: "Settings at a glance", since: "2.0.0" },
+      {
+        list: [
+          "**Current page profile**: where this site keeps its tag field, image, video, and source link, the tag separator, and profiles for parts of a site. See [Site Profiles](#site-profiles).",
+          "**AI suggestions**: confidence thresholds, how often video frames are taken, and the AI tag blacklist.",
+          "**Appearance**: theme, window scale, and **Reduce visual effects**.",
+          "**Window & controls**: docking, Ghost Mode, and the mouse wheel on the pack selector.",
+          "**Focus Mode**: its shortcuts and its own size.",
+          "**Configuration**: back up or restore your whole setup, or go back to the defaults.",
+        ],
+      },
+      { heading: "Stay up to date" },
+      {
+        p: "Click the QuickTag icon in the toolbar: the **Extension updates** card shows your version and checks for a newer one. When there is one, the card shows a small **new** pill, the icon shows **NEW**, and **Download update** opens the release page.",
+      },
+      {
+        list: [
+          "**Firefox** (new in v2.0.0): if you installed the signed version from a GitHub release, Firefox installs updates by itself.",
+          "**Chrome** with **Load unpacked**: download the new version, replace the folder, and click reload on `chrome://extensions`.",
+          "After an update, reload open pages so the tagger uses the new version.",
         ],
       },
     ],
@@ -223,18 +264,31 @@ export const DOCS_SECTIONS = [
       },
       { heading: "Ghost Mode" },
       {
-        p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+L`. In **Settings › Window & controls › Ghost mode** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
+        demo: "ghost-mode",
+        caption: "The ghost button makes the window see-through, so the image behind it shows. Click it again to bring the window back.",
+        blocks: [
+          {
+            p: "Ghost Mode makes the tagger see-through, so you can look at the image behind it. Click the **ghost** button in the title bar or press `Ctrl+Shift+L`. In **Settings › Window & controls › Ghost mode** you can change the shortcut, or turn on **Hold only** so it's see-through only while you hold the button or the keys.",
+          },
+        ],
       },
       { heading: "Focus Mode", since: "1.2.0" },
       {
-        p: "Press `Ctrl+Shift+F` (Control, not Command, on a Mac) or click the **Focus Mode** button next to the ghost button. You get the page image, your tag list, and the palette side by side. `Esc` closes an open menu first, then Focus Mode.",
+        demo: "focus-mode",
+        caption: "Open Focus Mode, add tags from the palette, mute one in the tag list, and search by typing.",
+        blocks: [
+          {
+            p: "Press `Ctrl+Shift+F` (Control, not Command, on a Mac) or click the **Focus Mode** button next to the ghost button. You get the page image, your tag list, and the palette side by side. `Esc` closes an open menu first, then clears a search, then closes Focus Mode.",
+          },
+        ],
       },
       {
         list: [
-          "**Image**: scroll to zoom, drag to move. **Fit** shows the whole image as large as the panel allows (small images get bigger too), **1:1** shows its real size, and a double-click resets the view.",
-          "**Tags**: click a tag to **mute** it (it leaves the page but stays in your list), click again to bring it back, or `×` to remove it. Type in the box to add tags.",
+          "**Image**: scroll to zoom, drag to move. **Fit** shows the whole image as large as the panel allows (small images get bigger too), **1:1** shows its real size, and a double-click resets the view. When AI looks at a video, this panel shows the video instead (see [AI suggestions for videos](#palette-ai)).",
+          "**Tags**: click a tag to **mute** it (it leaves the page but stays in your list), click again to bring it back, or `×` to remove it. Type in the box to add tags. Muting never moves anything on the screen. The top bar always shows how many tags are active and muted.",
           "**Sort, Deduplicate, Copy, Clear** sit next to the \"Tags\" heading. **Raw text** lets you edit the tags as plain text.",
           "**Live sync** keeps the page's tag field up to date as you work. Turn it off to apply changes yourself with **Apply to page**.",
+          "**Palette**: the same groups, categories, **Flat view**, **+ All**, and **AI** button as in the tagger. Search works exactly like in the tagger: start typing anywhere (outside a text field) or use the search box, pick a result with the arrow keys, and press `Enter` to add it (a muted tag is switched back on).",
         ],
       },
       { heading: "Arrange Focus Mode", since: "1.2.0" },
@@ -425,6 +479,32 @@ export const DOCS_SECTIONS = [
                   "Too many or too few tags? Change the **Confidence thresholds** in **Settings › AI suggestions** (General for things in the image, Character for characters) and run AI again.",
                 ],
               },
+            ],
+          },
+          {
+            id: "image-fetch",
+            q: "AI says it couldn't get the image",
+            a: [
+              {
+                p: "Some sites don't let other sites download their images. QuickTag then copies the image straight from the page instead. If that fails too, the message names the image and says why each way failed.",
+              },
+              {
+                list: [
+                  "Wait until the image has fully loaded on the page, then click **AI** again.",
+                  "Check that **Image** in **Settings › Current page profile** points at the real picture, not a thumbnail or an icon. Use **Pick element** to choose it.",
+                  "Pages that show the image only after you log in or click it: open the full image first.",
+                ],
+              },
+            ],
+          },
+          {
+            id: "shortcuts-changed",
+            q: "`Alt+A` or `Ctrl+Shift+G` doesn't work anymore",
+            a: [
+              {
+                p: "In v2.0.0 the default shortcuts changed so they don't clash with your browser: `Ctrl+Shift+F` opens Focus Mode and `Ctrl+Shift+L` switches Ghost Mode. If you used the old defaults, they were switched for you. Shortcuts you chose yourself were kept.",
+              },
+              { p: "Want different keys? Change them in **Settings › Focus Mode** and **Settings › Window & controls › Ghost mode**." },
             ],
           },
           {

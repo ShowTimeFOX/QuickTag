@@ -205,6 +205,47 @@
   background: rgba(240, 179, 90, 0.07);
 }
 
+/* --- Feature text with a demo clip (scripts/docs/render.js, { demo } blocks) --- */
+
+.docs-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  gap: 22px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+/* Landscape clips sit under their text. */
+.docs-feature-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.docs-feature-wide .docs-demo {
+  max-width: 600px;
+}
+
+.docs-demo {
+  margin: 4px 0 12px;
+}
+
+.docs-demo-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.docs-demo figcaption {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* --- Troubleshooting --- */
 
 .docs-faq {
@@ -351,5 +392,27 @@
 
   .docs-pager-next {
     grid-column: 1;
+  }
+}
+
+/* Too narrow for text and clip side by side. */
+@media (max-width: 640px) {
+  .docs-feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .docs-demo {
+    max-width: 320px;
+  }
+
+  .docs-feature-wide .docs-demo {
+    max-width: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .docs-demo-video {
+    border-color: CanvasText;
   }
 }

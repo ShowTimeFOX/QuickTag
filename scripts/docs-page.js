@@ -4,6 +4,7 @@
 // that Troubleshooting question). Unknown addresses show the first section.
 import { DOCS_SECTIONS, RELEASES } from "./docs/sections.js";
 import { el, inline, renderBlocks, strokeIcon } from "./docs/render.js";
+import { showVersionBadge } from "./docs/version.js";
 
 const nav = document.getElementById("docs-nav");
 const content = document.getElementById("docs-content");
@@ -72,15 +73,7 @@ function render({ section, itemId }) {
   }
 }
 
-function showVersion() {
-  try {
-    versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
-  } catch {
-    versionLabel.hidden = true;
-  }
-}
-
 renderNav();
-showVersion();
+showVersionBadge(versionLabel);
 render(parseHash());
 window.addEventListener("hashchange", () => render(parseHash()));
