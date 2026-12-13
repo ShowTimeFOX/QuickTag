@@ -859,7 +859,10 @@ implementation and omit cosmetic changes that do not affect use or maintenance.
 - **Version badge:** don't bump `manifest.json` to change it. While
   `RELEASES[0]` (What's New) is ahead of the manifest, both badges show it
   with its label ("In development"); after the release bump they show the
-  installed version again.
+  installed version again. The About check also requires the manifest, the
+  newest What's New entry, and the top CHANGELOG entry to agree: "Unreleased"
+  with "In development" during development, a date and a month label once
+  released.
 - **Demo clips and the About preview** are recorded, never hand-edited:
   `node tools/docs-media/capture.mjs` (or one name: `dock-preview`,
   `palette-search`, `focus-mode`, `ghost-mode`) loads a temporary copy of the

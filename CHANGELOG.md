@@ -1,4 +1,4 @@
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-13
 
 ### Added
 
@@ -85,9 +85,10 @@
   (up to 500px wide) and lines up with the title, text, and buttons. The
   "Need a hand?" section has a support email link
   (`techfox.support@proton.me`); the address appears only on the About page.
-- The About and Docs version badges show the version being developed
-  (v2.0.0, "In development" in the tooltip) while `manifest.json` still has
-  the last release; after the release they show the installed version.
+- The About and Docs version badges show the installed version. During
+  development, while `manifest.json` still has the last release, they show
+  the newest What's New version instead, labeled "In development" in the
+  tooltip.
 - Docs: short looping demo clips (muted, no sound) beside the palette search,
   Ghost Mode, and Focus Mode descriptions. A clip plays only while it is on
   screen; with "reduce motion" turned on in the system it shows a still

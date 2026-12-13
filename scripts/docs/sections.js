@@ -37,7 +37,7 @@
 export const RELEASES = [
   {
     version: "2.0.0",
-    label: "In development",
+    label: "December 2026",
     highlights: [
       "**AI suggestions for videos**: QuickTag picks frames from the video by itself (one every 10 seconds unless you change it) and combines what it finds. In Focus Mode you can step through the video, add frames, and remove the ones you don't want.",
       "**Site profiles** for part of a site: give a section, pages like this one, or a single page its own profile when its layout differs. The more specific profile always wins, and picks never change other sites.",

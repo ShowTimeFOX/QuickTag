@@ -11,6 +11,7 @@ import path from "node:path";
 import { DOC_DEMOS } from "../../scripts/docs/render.js";
 import { RELEASES } from "../../scripts/docs/sections.js";
 import { getDisplayVersion } from "../../scripts/docs/version.js";
+import { compareVersions } from "../../scripts/shared/file-hub.js";
 import { REPO_ROOT } from "./config.mjs";
 
 // The support address belongs on the About page only.
@@ -175,12 +176,20 @@ export async function runAboutChecks({ openAbout, openDocs, evaluate, check, set
       about.author.besideBrand,
     about.author,
   );
-  // manifest.json keeps the last release during development; the badge shows the version being developed.
-  const developing = RELEASES[0].version;
+  // manifest.json keeps the last release during development (the badge then shows the
+  // newest What's New version); at a release, manifest, What's New, and CHANGELOG agree.
+  const newest = RELEASES[0];
+  const expectedBadge = getDisplayVersion(about.installedVersion);
+  const changelogTop = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8").match(/^## \[(\d+\.\d+\.\d+)\] - (\S+)/m);
+  const released = compareVersions(newest.version, about.installedVersion) === 0;
   check(
-    `About: the version badge shows v${developing} (${RELEASES[0].label}) while manifest.json is ${about.installedVersion}`,
-    about.version === `v${developing}` && about.versionTitle.includes(developing) && (RELEASES[0].label ? about.versionTitle.includes(RELEASES[0].label) : true),
-    { version: about.version, title: about.versionTitle, installed: about.installedVersion },
+    `About: the version badge shows ${expectedBadge.text}; manifest.json (${about.installedVersion}), What's New (${newest.version}, ${newest.label}), and CHANGELOG (${changelogTop?.[1]} - ${changelogTop?.[2]}) agree`,
+    about.version === expectedBadge.text &&
+      about.versionTitle === expectedBadge.title &&
+      compareVersions(about.installedVersion, newest.version) <= 0 &&
+      changelogTop?.[1] === newest.version &&
+      (released ? /^\d{4}-\d{2}-\d{2}$/.test(changelogTop[2]) && newest.label !== "In development" : changelogTop[2] === "Unreleased" && newest.label === "In development"),
+    { version: about.version, title: about.versionTitle, installed: about.installedVersion, newest, changelog: changelogTop?.slice(1) },
   );
   const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
   check(
