@@ -14,7 +14,7 @@ QuickTag LazyMod is designed to operate locally in your browser without collecti
 
 ## Update Checks
 - About every six hours, and when you open the toolbar popup, the extension reads a small public version file (`update.json`) from a GitHub Gist to tell you when a new version is available. No information about you or your browsing is sent with this request.
-- If you installed the signed Firefox version from a GitHub release, Firefox itself reads `firefox-updates.json` from the same Gist to install updates.
+- If you installed the Firefox version from addons.mozilla.org, Firefox itself checks addons.mozilla.org for updates.
 
 ## Context Menu Actions
 - **Add to my palette** and **Blacklist tag** (on selected text or on a tag chip) only change your tag packs and AI blacklist in local browser storage. The selected text is not sent anywhere.

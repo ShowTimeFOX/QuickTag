@@ -267,7 +267,7 @@ try {
   // Default shortcuts and their one-time upgrade.
   await runShortcutChecks({ ...adapters, extensionPage: popup });
 
-  // manifest.json: minimal permissions (granted as declared), Firefox id and update_url.
+  // manifest.json: minimal permissions (granted as declared), Firefox id and no update_url.
   await runManifestChecks({ ...adapters, extensionPage: popup });
 
   await runPermissionPageChecks({

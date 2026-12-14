@@ -2,11 +2,9 @@
 
 ### Added
 
-- Firefox automatic updates for a signed `.xpi` installed from a GitHub
-  release: `browser_specific_settings.gecko.update_url` points to
-  `firefox-updates.json` in the update Gist (HTTPS, Firefox update manifest
-  format; template in `docs/firefox-updates.example.json`). The add-on id
-  stays `quicktag@lazymod.app`.
+- Firefox add-on published on addons.mozilla.org (listed), which installs
+  updates itself. `manifest.json` has no `update_url` (AMO rejects it for
+  Mozilla-hosted add-ons). The add-on id stays `quicktag@lazymod.app`.
 - AI confidence thresholds per tag group (**Settings › AI suggestions ›
   Confidence thresholds**): **Default**, plus **General** and **Character**,
   the two tag groups of the WD14 tagger, each sent to its own tagger input.

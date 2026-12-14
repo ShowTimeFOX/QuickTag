@@ -784,14 +784,11 @@ changelog entry, publish the GitHub release, and only then update `version`
 in the Gist's `update.json`. If the Gist is updated first, installed copies
 show a "NEW" badge that links to a release that does not exist yet.
 
-Firefox self-distributed updates: `browser_specific_settings.gecko` sets the
-add-on `id` (`quicktag@lazymod.app`) and `update_url`, which points to
-`firefox-updates.json` in the same Gist (HTTPS). Firefox reads it only for a
-signed `.xpi` installed outside addons.mozilla.org (a temporary add-on from
-`about:debugging` ignores it). The file uses Firefox's update manifest format;
-`docs/firefox-updates.example.json` is a template. When releasing, attach the
-signed `.xpi` to the GitHub release, then add the version and its
-`update_link` (HTTPS) to `firefox-updates.json` together with `update.json`.
+Firefox updates: the add-on is published on addons.mozilla.org (listed), and
+Firefox installs updates from there. `browser_specific_settings.gecko` sets the
+add-on `id` (`quicktag@lazymod.app`), `strict_min_version`, and
+`data_collection_permissions`, and must not have an `update_url` (AMO rejects
+it for Mozilla-hosted add-ons). When releasing, upload the new version to AMO.
 Keep the `id` stable: Firefox treats a new id as a different add-on.
 
 ## Validation

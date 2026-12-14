@@ -4,7 +4,7 @@
 //   every declared API is used, and no code calls an API that needs a
 //   permission the manifest does not declare.
 // - The browser grants exactly these API permissions (chrome.permissions).
-// - Firefox: a gecko add-on id and an HTTPS update_url; no browser commands.
+// - Firefox: a gecko add-on id and no update_url (AMO-hosted); no browser commands.
 // The source checks read the repository's files (not the test copy, whose
 // ComfyUI and File Hub addresses point at local mocks).
 import { readdirSync, readFileSync } from "node:fs";
@@ -63,16 +63,10 @@ export async function runManifestChecks({ evaluate, check, extensionPage }) {
   );
 
   const gecko = manifest.browser_specific_settings?.gecko || {};
-  let updateUrl = null;
-  try {
-    updateUrl = new URL(gecko.update_url);
-  } catch {
-    // Reported below.
-  }
   check(
-    "Manifest: Firefox gecko id is set and update_url is an HTTPS address of a JSON update manifest",
-    /^[\w.-]+@[\w.-]+$/.test(gecko.id || "") && updateUrl?.protocol === "https:" && /\.json$/.test(updateUrl.pathname) && Boolean(gecko.strict_min_version),
-    { id: gecko.id, update_url: gecko.update_url },
+    "Manifest: Firefox gecko id and strict_min_version are set, and there is no update_url (AMO-hosted add-ons must not have one)",
+    /^[\w.-]+@[\w.-]+$/.test(gecko.id || "") && Boolean(gecko.strict_min_version) && !("update_url" in gecko),
+    { id: gecko.id, strict_min_version: gecko.strict_min_version, update_url: gecko.update_url },
   );
   check("Manifest: no browser commands to clash with (shortcuts live in Settings)", !manifest.commands, Object.keys(manifest.commands || {}));
 }

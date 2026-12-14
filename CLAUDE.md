@@ -145,9 +145,8 @@ assets/about/, assets/docs/  About dock preview and Docs demo clips, recorded by
   combos). Changing a default: add the old one to `LEGACY_DEFAULT_SHORTCUTS`
   and raise `SHORTCUT_DEFAULTS_VERSION` (`shared/constants.js`) so saved old
   defaults move once; never overwrite a customized shortcut.
-- Firefox `browser_specific_settings.gecko`: keep `id` stable; `update_url`
-  must stay HTTPS (`firefox-updates.json` in the update Gist; template in
-  `docs/firefox-updates.example.json`).
+- Firefox `browser_specific_settings.gecko`: keep `id` stable; no
+  `update_url` (the add-on is listed on AMO, which rejects it).
 - Log prefix: `LOG_PREFIX` (`[QuickTag]`).
 - DOM ids/classes in the tagger use `lm-` / `lazymod-` prefixes.
 - ComfyUI URL is `COMFYUI_BASE_URL`; changing it also requires `host_permissions`.

@@ -433,10 +433,9 @@ label, and provides a link to the GitHub release page.
 
 This check does not install updates automatically. For an unpacked extension,
 download the updated source, replace the local files, and reload the extension
-from the browser's extensions page. A signed Firefox package (`.xpi`)
-installed from a GitHub release updates itself: Firefox reads the
-`update_url` in `manifest.json` (`firefox-updates.json` in the same Gist). The release page and its files must be
-accessible to your GitHub account.
+from the browser's extensions page. The Firefox add-on installed from
+addons.mozilla.org updates itself through Firefox. The release page and its
+files must be accessible to your GitHub account.
 
 ## Project notes
 
